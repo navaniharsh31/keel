@@ -74,7 +74,7 @@ Call the Skill tool with "keel:tdd" and write the regression test **before the f
 
 ## Phase 7: Commit, review, finish
 
-1. In one Bash call, run the repo's lint, typecheck and full suite (found as keel:build does), then, from the current branch (the **starting branch**), `sh <this skill's directory>/../review/new-branch.sh fix/<slug>`, which also writes its ledger, and commit the fix and regression test there.
+1. In one Bash call, run the repo's lint, typecheck and full suite (found as keel:build does), all green, then, from the current branch (the **starting branch**), `sh <this skill's directory>/../review/new-branch.sh fix/<slug>`, which also writes its ledger, and commit the fix and regression test there.
 2. Show the Phase 1 loop red before, green after.
 3. Call the Skill tool with "keel:review", fixed point the starting branch's `HEAD`, spec the boundary decision, the bug report and the confirmed hypothesis.
 4. Reproduce or refute every finding in one scratch script outside the tree, run once, and fix what you reproduced. Then, in one Bash call, re-run step 1's checks, commit any change as `fix(<slug>): review findings`, and append every disposition (keel:review's step 6; escalated ones await the user).

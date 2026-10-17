@@ -44,7 +44,9 @@ Number every finding: `S<n>` Standards, `P<n>` Spec, `C<n>` code review, continu
 A branch keel created has a ledger, `"$(git rev-parse --git-common-dir)/keel/<branch>"`; a branch with none is not keel's, so create none. Append lines, never rewrite them, in exactly these forms, which the merge guard parses:
 
 - **Review**: `review <short sha>: <summary line>`, then `finding <id>: <title>` per id, all in one append (`printf '%s\n' 'review ...' 'finding S1: ...' >> "$ledger"`).
-- **Fix step**: one disposition per id, all in one append, in the same Bash call as the fix commit (after it, so a red suite writes nothing): `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`. The latest line for an id wins; only fixed or refuted closes it.
+- **Fix step**: one disposition per id, all in one append, in the same Bash call as the fix commit (after it, so a red suite writes nothing; with nothing to commit, after the suite alone): `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`. The latest line for an id wins; only fixed or refuted closes it.
+
+- **Waived**: `waived: "<the user's words>"`, only when the user explicitly tells you to skip review.
 
 - **fixed**: the reviewer's suggested fix as written, or the line says why not; the regression test gains the finding's failing input. On the changed path, a finding that the code breaks the boundary decision or the spec, or accepts what the input's own rule rejects, is fixed, and a Spec (c) finding is fixed or escalated even when the spec or G1 pinned that behaviour.
 - **escalated**: a decision the spec doesn't settle. Ask the user, recommending the fix; deferral is the option that carries the cost, so a reply taking the recommendation fixes it. Write the answer as its fixed or refuted line.
