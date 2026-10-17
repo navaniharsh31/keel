@@ -6,9 +6,9 @@ Read by keel:build when it is called with a spec. Steps 1 and 2 pick the entry; 
 
 - The working tree may hold only keel's own uncommitted artifacts (`docs/specs/<slug>/`, `GLOSSARY.md`, `docs/adr/`). Anything else: stop and ask.
 - Discover the check commands. Run the full suite once and note its test count (the "before" number). A red suite here is pre-existing: stop and ask.
-- Note the branch you started on as the **starting branch**. Create the **integration branch** `feat/<slug>` (or follow the repo's existing branch naming if it has one) from `HEAD` together with its ledger: `sh <this skill's directory>/../review/new-branch.sh <integration branch>` ([LEDGER.md](../review/LEDGER.md)). Ticket branches get no ledger: step 3 creates them with `git worktree add`.
+- Note the branch you started on as the **starting branch**. The **integration branch** is `feat/<slug>` (or follow the repo's existing branch naming if it has one).
 - In spec.md set `Status: building`, `Branch: <integration branch>`, and `Base: <short SHA of the starting HEAD> (<starting branch>)`.
-- Commit the spec, tickets, and glossary/ADR changes as `docs(<slug>): spec and tickets`, with `Tests before: <N>` in the commit body.
+- In one Bash call, create the integration branch from `HEAD` with its ledger, `sh <this skill's directory>/../review/new-branch.sh <integration branch>`, and commit the spec, tickets, and glossary/ADR changes as `docs(<slug>): spec and tickets`, with `Tests before: <N>` in the commit body. Ticket branches get no ledger: step 3 creates them with `git worktree add`.
 
 Done when the integration branch exists and that commit is its tip.
 
@@ -46,14 +46,14 @@ Call the Skill tool with "keel:review" with the fixed point = the `Base:` SHA an
 
 Dispatch one fixer subagent with the review report, the spec path, the ledger path, and the check commands. **Fixer brief:**
 
-1. Before changing code, reproduce or refute every finding in the ledger, including `C` findings.
+1. Before changing code, reproduce or refute every finding in the ledger, including `C` findings, in one scratch script outside the tree, run once.
 2. Fix what you reproduced.
-3. Write one disposition line per finding in [LEDGER.md](../review/LEDGER.md)'s forms, by its rules for fixed, refuted, style and escalated.
+3. Write one disposition line per finding in the forms and by the rules of `<this skill's directory>/../review/SKILL.md` step 6 (and its LEDGER.md before refuting).
 4. Keep existing tests and test config as they are, except where a test's expectation is what the work changes (keel:tdd's probes rule, with a reason in your report). Getting green is never that reason; if a test looks wrong, report `BLOCKED:`.
-5. Run the full suite and commit as `fix(<slug>): review findings`. If the suite stays red after a real attempt, report `RED:` with the failing tests.
+5. In one Bash call, run the full suite, commit as `fix(<slug>): review findings`, and append the dispositions. If the suite stays red after a real attempt, report `RED:` with the failing tests.
 6. Report in 150 words or fewer, with every escalated question.
 
-A fixer that reports `BLOCKED:`, `RED:` or an escalated finding is an unplanned stop: show it and ask, then write each answer to the ledger as LEDGER.md says.
+A fixer that reports `BLOCKED:`, `RED:` or an escalated finding is an unplanned stop: show it and ask, then write each answer to the ledger as keel:review's step 6 says.
 
 Done when the fixer reports green and every finding id is fixed or refuted in the ledger.
 

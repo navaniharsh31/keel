@@ -11,9 +11,7 @@ Append lines, never rewrite them. The merge guard (`hooks/merge-guard.sh`) parse
 
 Until a `review` line exists and every finding is closed, or a `waived:` line exists, the guard refuses merging, pulling, deleting, pushing or opening a PR for the branch. A "finding" line in any other form also blocks.
 
-Dispositions:
+The fixed and escalated rules are in [SKILL.md](SKILL.md) step 6. Refuting:
 
-- **fixed**: the reviewer's suggested fix, applied as written, or the line says why not. The regression test gains the finding's failing input. On the changed path, a finding that the code breaks the boundary decision or the spec, or accepts what the input's own rule rejects, is fixed.
 - **refuted**: evidence that disproves the finding: a command and its output, or a quoted line. "Pre-existing", "equally loose elsewhere" or "out of scope" refutes a finding only when the same input behaves identically at the fixed point, proved by a run with the command and output quoted. A fact about other inputs or other code is never a refutation.
-- **escalated**: a decision the spec doesn't settle. Ask the user, recommending the fix; deferral is the option that carries the cost, so a reply taking the recommendation fixes it. Write the answer as the finding's fixed or refuted line.
-- A SMELLS.md judgement call about style may be skipped: `<id> refuted: style, <reason>`. A behaviour finding is never skipped as minor. A Spec (c) finding is fixed or escalated even when the spec or G1 pinned that behaviour.
+- A SMELLS.md judgement call about style may be skipped: `<id> refuted: style, <reason>`. A behaviour finding is never skipped as minor, and a Spec (c) finding is never refuted because the spec or G1 pinned that behaviour.

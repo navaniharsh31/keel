@@ -24,13 +24,13 @@ Speculative concerns, and minor ones that nothing proved, go under `## Residual 
 
 ## Report
 
-Under 400 words, in this shape:
+Under 250 words, one entry per finding, in this shape:
 
     ## Findings
-    - <title> (<check letter>). <file:line>. Spec: "<quoted line>". Evidence: <the command and its output, or the quoted line>. Failing input: <the input or call sequence>. Suggested fix: <the concrete change>.
+    - <title> (<check letter>). <file:line>. Spec: "<quoted line>". Failing input: <the input or call sequence>. Evidence: <the probe's key output line, or the quoted line>. Suggested fix: <the concrete change>.
     ## Residual risks
     - <concern>, and why nothing proved it.
     ## Tried
-    - <each break attempt and what it showed>
+    - <at most 5 one-line items: a break attempt and what it showed>
 
 Write "None." under a heading with nothing in it.

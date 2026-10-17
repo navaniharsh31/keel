@@ -14,10 +14,10 @@ Any probe you run aims at the documented standards and the changed behaviour the
 
 ## Report
 
-Under 400 words, in this shape:
+Under 250 words, one entry per finding, in this shape:
 
     ## Findings
-    - <title> (hard | judgement call). <file:line>. Evidence: <the quoted hunk and rule, or the command and its output>. Failing input: <the input or call that shows it, if any>. Suggested fix: <the concrete change>.
+    - <title> (hard | judgement call). <file:line>. Failing input: <the input or call that shows it, if any>. Evidence: <the probe's key output line, or the quoted hunk and rule>. Suggested fix: <the concrete change>.
     ## Residual risks
     - <concern>, and why nothing proved it.
 
