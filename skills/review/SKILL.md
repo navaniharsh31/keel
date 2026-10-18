@@ -12,7 +12,7 @@ A change can pass one axis and fail the other, so each runs as one of two **para
 
 ### 1. Pin the fixed point
 
-Use the fixed point the caller or user gave (a SHA, branch, tag, `HEAD~5`), else the `Base:` SHA of the spec under `docs/specs/` whose `Branch:` matches the current branch, else ask. Confirm `git rev-parse <fixed-point>` resolves and `git diff <fixed-point>...HEAD` (three-dot) is non-empty, so a bad ref fails here, not in the sub-agents. Note the diff command and `git log <fixed-point>..HEAD --oneline`.
+Use the fixed point the caller or user gave (a SHA, branch, tag, `HEAD~5`), else the `Base:` SHA of the spec under `docs/specs/` whose `Branch:` matches the current branch, else ask. Confirm `git rev-parse <fixed-point>` resolves and `git diff <fixed-point>...HEAD` (three-dot) is non-empty, so a bad ref fails here, not in the sub-agents. Note the diff command and `git log <fixed-point>..HEAD --oneline`. In the same call, print the branch's ledger if it has one (step 6).
 
 ### 2. Identify the spec source
 
@@ -37,6 +37,19 @@ Present the reports under `## Standards` and `## Spec`, verbatim or lightly clea
 
 End with a one-line summary: findings per axis and the worst issue _within each axis_ (if any), the residual risk count, then the code review's count if it ran. Never pick one winner across axes or rank the code review against them: the separation exists to prevent that reranking.
 
-**Write the ledger.** Number every finding: `S<n>` Standards, `P<n>` Spec, `C<n>` code review. Residual risks get no id. When the current branch has a ledger ([LEDGER.md](LEDGER.md)), read it, then append the `review` line (with the summary line) and one `finding` line per id. A branch with no ledger is not keel's: create none.
+Number every finding: `S<n>` Standards, `P<n>` Spec, `C<n>` code review, continuing any ids already in the ledger. Residual risks get no id.
+
+### 6. Ledger
+
+A branch keel created has a ledger, `"$(git rev-parse --git-common-dir)/keel/<branch>"`; a branch with none is not keel's, so create none. Append lines, never rewrite them, in exactly these forms, which the merge guard parses:
+
+- **Review**: `review <short sha>: <summary line>`, then `finding <id>: <title>` per id, all in one append (`printf '%s\n' 'review ...' 'finding S1: ...' >> "$ledger"`).
+- **Fix step**: one disposition per id, all in one append, in the same Bash call as the fix commit (after it, so a red suite writes nothing; with nothing to commit, after the suite alone): `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`. The latest line for an id wins; only fixed or refuted closes it.
+
+- **Waived**: `waived: "<the user's words>"`, only when the user explicitly tells you to skip review.
+
+- **fixed**: the reviewer's suggested fix as written, or the line says why not; the regression test gains the finding's failing input. On the changed path, a finding that the code breaks the boundary decision or the spec, or accepts what the input's own rule rejects, is fixed, and a Spec (c) finding is fixed or escalated even when the spec or G1 pinned that behaviour.
+- **escalated**: a decision the spec doesn't settle. Ask the user, recommending the fix; deferral is the option that carries the cost, so a reply taking the recommendation fixes it. Write the answer as its fixed or refuted line.
+- **refuted**: read [LEDGER.md](LEDGER.md) first for what counts as evidence.
 
 Done when both axes have reported (or the Spec axis is skipped), the summary line names a count and a worst issue per axis, and a branch with a ledger holds the `review` line and every `finding` line.

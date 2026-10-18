@@ -160,7 +160,7 @@ It prints a short paragraph to paste into your `AGENTS.md`, so the router loads 
 
 Issues and PRs are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks, and the house rules, and [CHANGELOG.md](CHANGELOG.md) for what changed. The short version:
 
-- `scripts/lint.sh`: references resolve, SKILL.md frontmatter is strict YAML (needs PyYAML), SKILL.md ≤ 120 lines, flow.md ≤ 450 words, no em-dashes, and a word budget over the files each path always loads (Bug ≤ 3.1k, Change ≤ 3.6k).
+- `scripts/lint.sh`: references resolve, SKILL.md frontmatter is strict YAML (needs PyYAML), SKILL.md ≤ 120 lines, flow.md ≤ 450 words, no em-dashes, and a word budget over the files each path always loads (Bug ≤ 2.9k, Change ≤ 3.4k).
 - `scripts/test-session-start.sh`, `scripts/test-context-check.sh` and `scripts/test-merge-guard.sh`: the three hooks.
 - `scripts/test-new-branch.sh`: the script that makes a keel branch and its ledger, and the merge guard holding that branch until review.
 - `scripts/test-graders.sh`: each eval regex grader against small pass and fail fixtures, with no API spend.
