@@ -50,7 +50,7 @@ Dispatch one fixer subagent with the review report, the spec path, the ledger pa
 2. Fix what you reproduced.
 3. Write one disposition line per finding in the forms and by the rules of `<this skill's directory>/../review/SKILL.md` step 6 (and its LEDGER.md before refuting).
 4. Keep existing tests and test config as they are, except where a test's expectation is what the work changes (keel:tdd's probes rule, with a reason in your report). Getting green is never that reason; if a test looks wrong, report `BLOCKED:`.
-5. In one Bash call, run the full suite, commit as `fix(<slug>): review findings`, and append the dispositions. If the suite stays red after a real attempt, report `RED:` with the failing tests.
+5. In one Bash call under `set -o pipefail`, run the full suite, commit as `fix(<slug>): review findings`, and append the dispositions. If the suite stays red after a real attempt, report `RED:` with the failing tests.
 6. Report in 150 words or fewer, with every escalated question.
 
 A fixer that reports `BLOCKED:`, `RED:` or an escalated finding is an unplanned stop: show it and ask, then write each answer to the ledger as keel:review's step 6 says.
