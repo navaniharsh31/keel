@@ -4,6 +4,19 @@ All notable changes to keel are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-10-21
+
+### Changed
+
+- Fewer calls per Run: keel:debug and keel:build create a branch and commit in one Bash call, and merge with the `git diff --quiet` check in one call. keel:review carries the ledger line forms (its step 6): the review and finding lines go in one append, and the fix step writes every disposition in one append, in the same call as its fix commit, so LEDGER.md (the guard's contract and the refutation rules) is read only to refute. The fix step reproduces or refutes every finding in one scratch script, run once.
+- Reviewer reports stay under 250 words, one entry per finding (file:line, failing input, the probe's key output line, suggested fix), with at most five Tried items.
+- An inline build runs no preflight suite: its summary gives the tests the diff added, and a red suite at the end is checked at the fixed point, where failures already there are reported, not fixed.
+- The files the Bug path always loads come to about 2.8k words and the Change path's about 3.3k (were 3.0k and 3.5k); `scripts/lint.sh` budgets them at 2.9k and 3.4k (were 3.1k and 3.6k).
+
+### Fixed
+
+- The one-call suite-then-commit steps in keel:build (inline and spec mode) and keel:debug run under `set -o pipefail`, so a red suite piped through `tail` no longer commits.
+
 ## [0.1.0] - 2026-10-15
 
 First public release.
@@ -22,10 +35,9 @@ First public release.
 - `keel:retro`: improves the environment (checks, standards, pointers) only on a real pick; product code, tests and dependency pins are listed as follow-ups. After a fix (the Bug lane and an inline build) no retro runs: the finish question carries one retro line naming what the session flagged, and a full retro runs only when a reply asks for it. Without a question tool it lists and stops, and applies a candidate only when a later reply names it.
 - The context note: a hook reads the session's size from the transcript and, at 100k and 140k tokens, tells the agent to offer `keel:handoff` at the next boundary. `keel:handoff` ends with a paste-ready prompt for the next session. G4 asks where the build should run.
 - Adapters: a Codex plugin manifest and router hook, an OpenCode plugin (1.x and 2.x), and an installer for any harness that reads `.agents/skills`.
-- Lean instruction load: process detail lives in references read only at the step that needs them (spec-mode build in `skills/build/SPEC-MODE.md`, test examples, anti-patterns and design vocabulary in `skills/tdd/tests.md`, loop building and instrumenting in `skills/debug/LOOPS.md`, retro's writing rules in `skills/retro/WRITING.md`, the bundled code review in `skills/review/CODE-REVIEW.md`). The files the Bug path always loads come to about 2.8k words and the Change path's about 3.3k, about half of before.
-- Tests: hook tests for the router, the context note and the merge guard; `scripts/lint.sh` (skill limits, strict YAML frontmatter, references, no em-dashes in tracked prose, and a word budget over the files each path always loads: 2.9k for Bug, 3.4k for Change); `scripts/test-graders.sh` (each eval regex grader against pass and fail fixtures, no API spend); a `claude plugin eval` suite with seven trigger-correctness cases and nine regression cases that resume recorded sessions (`evals/`), three of them for the boundary decision, the pre-existing refutation rule and the retro after a blanket reply.
+- Lean instruction load: process detail lives in references read only at the step that needs them (spec-mode build in `skills/build/SPEC-MODE.md`, test examples, anti-patterns and design vocabulary in `skills/tdd/tests.md`, loop building and instrumenting in `skills/debug/LOOPS.md`, retro's writing rules in `skills/retro/WRITING.md`, the bundled code review in `skills/review/CODE-REVIEW.md`). The files the Bug path always loads come to about 3.0k words and the Change path's about 3.5k, about half of before.
+- Tests: hook tests for the router, the context note and the merge guard; `scripts/lint.sh` (skill limits, strict YAML frontmatter, references, no em-dashes in tracked prose, and a word budget over the files each path always loads: 3.1k for Bug, 3.6k for Change); `scripts/test-graders.sh` (each eval regex grader against pass and fail fixtures, no API spend); a `claude plugin eval` suite with seven trigger-correctness cases and nine regression cases that resume recorded sessions (`evals/`), three of them for the boundary decision, the pre-existing refutation rule and the retro after a blanket reply.
 - One step for a branch and its ledger: `skills/review/new-branch.sh` (plain sh) creates and switches to the branch and appends `created <short sha of the start point>` to its ledger, from any worktree, and refuses a branch that exists. keel:debug and keel:build create their `fix/` and `feat/` branches only through it, so the merge guard sees every one; ticket branches still get no ledger. The Spec reviewer searches the repo itself, by the input's name rather than the decision's Adopts line or the bug's idiom, for every parser or validator of the same input, and an input such a rule rejects that the change accepts is a finding, not a residual risk. The boundary decision's Rejects cover each part its Rule names, empty and with a wrong character, and the block is always printed as plain text before the question or the fix. `scripts/test-new-branch.sh` tests the script and the guard end to end, and that every `../<skill>/` path resolves after `scripts/install.sh` renames skills to `keel-<name>`.
-- Fewer calls per Run: keel:debug and keel:build create a branch and commit in one Bash call, and merge with the `git diff --quiet` check in one call. keel:review carries the ledger line forms (its step 6): the review and finding lines go in one append, and the fix step writes every disposition in one append, in the same call as its fix commit, so LEDGER.md (the guard's contract and the refutation rules) is read only to refute. The fix step reproduces or refutes every finding in one scratch script, run once. Reviewer reports stay under 250 words, one entry per finding (file:line, failing input, the probe's key output line, suggested fix), with at most five Tried items. An inline build runs no preflight suite: its summary gives the tests the diff added, and a red suite at the end is checked at the fixed point, where failures already there are reported, not fixed.
 - Credits for the ideas adapted from compound-engineering, BMAD-METHOD, superpowers and spec-kit (NOTICE, README).
 
 ### Known gaps
@@ -34,5 +46,6 @@ First public release.
 - The merge guard is a Claude Code hook; in Codex and OpenCode the ledger is written but nothing refuses a merge.
 - Tier 3 harnesses (Cursor, Gemini CLI, Copilot, Amp, Pi) are best effort and untested.
 
-[Unreleased]: https://github.com/navaniharsh31/keel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/navaniharsh31/keel/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/navaniharsh31/keel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/navaniharsh31/keel/releases/tag/v0.1.0
