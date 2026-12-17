@@ -105,7 +105,7 @@ The labels G1 to G4 refer to the scope, tests, plan, and tasks in the example. K
 
 For a bug, Keel shows the expected behavior and examples before editing source. When the client has no question tool, Keel shows its recommendation and proceeds with it. You can ask “How can we prevent this next time?” to see suggestions. Keel applies only the suggestions you select.
 
-**The merge guard.** A hook (`hooks/merge-guard.sh`) refuses `git merge`, `git pull` of another branch, `git branch -d`, `git push`, `gh pr create` and `gh pr merge` on a branch keel created until keel:review has recorded its findings and each one is fixed or refuted in the branch's ledger (`.git/keel/<branch>`, never committed; formats in [LEDGER.md](skills/review/LEDGER.md)). The refusal names the branch and the open findings. To skip review on a branch, tell the agent so: it writes your words as a `waived:` line. Branches keel didn't create are never blocked.
+**The merge guard.** A hook (`hooks/merge-guard.sh`) checks recognizable local merge, pull, branch delete, push and PR commands for branches with a Keel ledger. It requires recorded review and resolved findings, or an explicit waiver in the user's words. New and upgraded ledgers also require a passing check record for the Git tree being shipped. Name the PR head when you know it. With a PR number or URL, the guard can check the current local branch, and identifying the remote head requires a separate lookup. The [ledger format](skills/review/LEDGER.md) covers verification and existing records.
 
 ## State lives in your repo
 

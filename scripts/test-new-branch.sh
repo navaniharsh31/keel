@@ -44,18 +44,21 @@ nb "$repo" feat/one
 check "the branch is created at HEAD and checked out" sh -c "[ $code -eq 0 ]"
 check "the main checkout is on the new branch" on "$repo" feat/one
 check "the new branch starts at HEAD" at feat/one "$main"
-check "the ledger holds one created line with HEAD's short sha" ledger_is feat/one "created $main"
+check "the ledger records its start and requires verification" ledger_is feat/one "created $main
+verification required"
 
 # A start point.
 nb "$repo" fix/two "$first"
 check "a start point is where the branch starts" at fix/two "$first"
-check "the created line names the start point" ledger_is fix/two "created $first"
+check "the created line names the start point" ledger_is fix/two "created $first
+verification required"
 check "the branch from a start point is checked out" on "$repo" fix/two
 
 # From a worktree: the ledger lands in the shared git common dir.
 nb "$wt" fix/three
 check "a worktree switches to the new branch" on "$wt" fix/three
-check "a worktree's ledger is in the common dir with its HEAD" ledger_is fix/three "created $first"
+check "a worktree's ledger is in the common dir with its HEAD" ledger_is fix/three "created $first
+verification required"
 check "a worktree writes no ledger in its own git dir" sh -c "[ ! -e '$repo/.git/worktrees/wt/keel' ]"
 
 # An existing branch is refused, loudly, and nothing changes.
@@ -67,7 +70,8 @@ check "a refused branch leaves HEAD where it was" on "$repo" main
 check "a refused branch gets no ledger" no_ledger side
 nb "$repo" feat/one
 check "an existing branch with a ledger fails" failed
-check "a refused branch keeps its ledger unchanged" ledger_is feat/one "created $main"
+check "a refused branch keeps its ledger unchanged" ledger_is feat/one "created $main
+verification required"
 
 # A bad start point fails without a branch or a ledger.
 nb "$repo" feat/nowhere no-such-ref
@@ -94,6 +98,27 @@ check "a blocked ledger directory leaves HEAD where it was" on "$repo" main
 check "a blocked ledger directory creates no branch" sh -c "! git -C '$repo' show-ref -q --verify refs/heads/fixit/one"
 check "a blocked ledger directory keeps the blocking ledger" ledger_is fixit "created $first"
 
+# An existing symbolic link is not a ledger record and its target must stay untouched.
+ln -s fixit "$repo/.git/keel/linked"
+nb "$repo" linked
+check "a symbolic link at the ledger path fails before switching" failed
+check "a symbolic link leaves the original branch checked out" on "$repo" main
+check "a symbolic link keeps the target ledger unchanged" ledger_is fixit "created $first"
+git -C "$repo" checkout -q main
+
+# Simulate a ledger destination changing during git switch using its checkout hook.
+mkdir -p "$repo/.git/hooks"
+cat > "$repo/.git/hooks/post-checkout" <<'EOF'
+#!/bin/sh
+[ "$(git symbolic-ref --short HEAD)" != rollback ] || mkdir .git/keel/rollback
+EOF
+chmod +x "$repo/.git/hooks/post-checkout"
+nb "$repo" rollback
+check "ledger installation failure is reported" failed
+check "ledger installation failure restores the original checkout" on "$repo" main
+check "ledger installation failure rolls back the created branch" sh -c "! git -C '$repo' show-ref -q --verify refs/heads/rollback"
+rm "$repo/.git/hooks/post-checkout"
+
 # After scripts/install.sh renames skills to keel-<name>, every ../<skill>/ path a skill names exists.
 installed() {
   sh "$root/scripts/install.sh" "$@" >/dev/null
@@ -118,7 +143,9 @@ git -C "$repo" checkout -q main
 git -C "$repo" branch -q -D fix/two
 nb "$repo" fix/two
 check "a reused name appends a created line" ledger_is fix/two "created $first
-created $main"
+verification required
+created $main
+verification required"
 
 # End to end with the merge guard.
 guard() {
@@ -131,8 +158,11 @@ git -C "$repo" checkout -q main
 denied() { guard "git merge fix/guarded" | grep -q '"permissionDecision":"deny"'; }
 allowed() { [ -z "$(guard "git merge fix/guarded")" ]; }
 check "the guard denies merging a new branch with no review" denied
-printf '%s\n' "review $main: Standards 0 findings; Spec 0 findings" >>"$repo/.git/keel/fix/guarded"
-check "the guard allows the merge once a review line exists" allowed
+tree=$(git -C "$repo" rev-parse 'main^{tree}')
+printf '%s\n' "review $main 0: Standards 0 findings; Spec 0 findings" >>"$repo/.git/keel/fix/guarded"
+check "the guard denies merging a reviewed branch before verification" denied
+printf '%s\n' "verified $tree" >>"$repo/.git/keel/fix/guarded"
+check "the guard allows the merge once review and verification exist" allowed
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

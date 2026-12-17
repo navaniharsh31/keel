@@ -44,6 +44,36 @@ ledger feat/renewed 'created abc1234' 'review def5678: 1 finding' 'finding S1: x
 ledger feat/asked 'created abc1234' 'review def5678: 1 finding' 'finding C1: x' 'C1 escalated: keep the old port rule?'
 ledger feat/residual 'created abc1234' 'review def5678: Standards 0 findings; Spec 0 findings; 2 residual risks (no ids)'
 
+reviewed=$(git -C "$repo" rev-parse HEAD)
+tested=$(git -C "$repo" rev-parse 'HEAD^{tree}')
+git -C "$repo" switch -q -c feat/verified
+printf 'fix\n' >"$repo/fix"
+git -C "$repo" add fix
+git -C "$repo" -c user.name=t -c user.email=t@t commit -qm 'reviewed fix'
+fix=$(git -C "$repo" rev-parse HEAD)
+fixed_tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
+git -C "$repo" branch feat/stale
+git -C "$repo" switch -q feat/stale
+git -C "$repo" rm -q fix
+git -C "$repo" -c user.name=t -c user.email=t@t commit -qm 'later content change'
+git -C "$repo" switch -q main
+git -C "$repo" switch -q feat/new && git -C "$repo" switch -q main
+for b in empty-review bad-sha truncated bad-id blank-evidence bad-waiver verified-waiver unverified-waiver reregistered; do
+  git -C "$repo" branch "feat/$b"
+done
+ledger feat/empty-review "created $reviewed" "review $reviewed: "
+ledger feat/bad-sha "created $reviewed" 'verification required' 'review deadbee 0: Standards 0 findings' "verified $tested"
+ledger feat/truncated "created $reviewed" 'verification required' "review $reviewed 2: Standards 2 findings" 'finding S1: one' 'S1 fixed: fixed the case' "verified $tested"
+ledger feat/bad-id "created $reviewed" 'verification required' "review $reviewed 1: Standards 1 finding" 'finding S0: zero' 'S0 fixed: fixed the case' "verified $tested"
+ledger feat/blank-evidence "created $reviewed" 'verification required' "review $reviewed 1: Standards 1 finding" 'finding S1: one' 'S1 refuted:   ' "verified $tested"
+ledger feat/bad-waiver "created $reviewed" 'waived: " "' "verified $tested"
+ledger feat/verified-waiver "created $reviewed" 'verification required' 'waived: "Skip the review, please."' "verified $tested"
+ledger feat/unverified-waiver "created $reviewed" 'verification required' 'waived: "Skip the review, please."'
+ledger feat/verified "created $reviewed" 'verification required' "review $reviewed 1: Standards 1 finding" 'finding S1: one' "S1 fixed: $fix" "verified $fixed_tree"
+cp "$repo/.git/keel/feat/verified" "$repo/.git/keel/feat/stale"
+ledger feat/reregistered "created $reviewed" "review $reviewed: 0 findings" 'verification required'
+git -C "$repo" update-ref refs/remotes/origin/feat/verified feat/stale
+
 # run <cwd> <command>: the hook's stdout, then "exit <code>".
 run() {
   cmd=$(printf '%s' "$2" | sed 's/\\/\\\\/g; s/"/\\"/g')
@@ -88,6 +118,18 @@ expect "a bulleted finding line is malformed" "$repo" "git merge feat/bad3" deny
 expect "a branch created again ignores the old review and waiver" "$repo" "git merge feat/reused" deny "feat/reused has no review"
 expect "only lines after the last created line count" "$repo" "git merge feat/renewed" allow
 expect "a review with residual risks and no findings passes" "$repo" "git merge feat/residual" allow
+expect "an empty review is malformed" "$repo" "git merge feat/empty-review" deny "malformed"
+expect "a review SHA must identify a real commit" "$repo" "git merge feat/bad-sha" deny "review commit"
+expect "a review declaring missing findings is incomplete" "$repo" "git merge feat/truncated" deny "expected 2 findings"
+expect "finding ids must be positive and identify an axis" "$repo" "git merge feat/bad-id" deny "malformed"
+expect "a refutation needs evidence" "$repo" "git merge feat/blank-evidence" deny "malformed"
+expect "an empty quoted waiver is malformed" "$repo" "git merge feat/bad-waiver" deny "malformed"
+expect "a user waiver skips review once the tree is verified" "$repo" "git merge feat/verified-waiver" allow
+expect "a waiver cannot skip verification" "$repo" "git merge feat/unverified-waiver" deny "no verified tree"
+expect "a reviewed fix can verify a different tree" "$repo" "git merge feat/verified" allow
+expect "later content invalidates the verified tree" "$repo" "git merge feat/stale" deny "verified tree is stale"
+expect "the verified local head cannot clear a different remote-tracking tree" "$repo" "git merge refs/remotes/origin/feat/verified" deny "verified tree is stale"
+expect "upgrading a legacy ledger requires fresh review" "$repo" "git merge feat/reregistered" deny "no review"
 
 # The three one-way doors.
 expect "git branch -d is denied" "$repo" "git branch -d feat/new" deny "feat/new has no review"
@@ -123,6 +165,8 @@ expect "git merge - is the previous branch" "$repo" "git merge -" deny "feat/new
 expect "git merge @{-1} is the previous branch" "$repo" "git merge --no-ff @{-1}" deny "feat/new has no review"
 expect "git push --all checks every branch" "$repo" "git push --all origin" deny "feat/new has no review" "feat/open has"
 expect "git push --mirror checks every branch" "$repo" "git push --mirror" deny "feat/new has no review"
+expect "git push all-heads wildcard checks every branch" "$repo" "git push origin '+refs/heads/*:refs/heads/*'" deny "feat/new has no review" "feat/stale has"
+expect "git push recognizes the all-heads wildcard with an explicit repository option" "$repo" "git push --repo=origin 'refs/heads/*:refs/heads/*'" deny "feat/new has no review"
 expect "a HEAD~N refspec is the current branch" "$wt" "git push origin HEAD~0:main" deny "feat/wt has no review"
 expect "an @~N refspec is the current branch" "$wt" "git push origin @~2:refs/heads/main" deny "feat/wt has no review"
 expect "a checkout in the chain moves the current branch" "$repo" "git checkout feat/new && git push" deny "feat/new has no review"
