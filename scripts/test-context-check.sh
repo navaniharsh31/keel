@@ -47,10 +47,13 @@ codex_reply 100000; expect "Codex sends the soft note at 100k" "about 100k token
 codex_reply 139999; expect "Codex stays silent in the same band" silent
 codex_reply 140000; expect "Codex sends the hard note at 140k" "about 140k tokens, past the point"
 expect "Codex sends its hard note once" silent
-printf '%s\n' '{"type":"compacted","payload":{}}' >>"$t"
+printf '%s\n' '{"ordinal":20,"type":"compacted","payload":{}}' >>"$t"
 expect "Codex compaction clears the old warning band" silent
 codex_reply 30000;  expect "Codex stays silent with a fresh 30k count" silent
 codex_reply 110000; expect "Codex can warn again after compaction" "about 110k tokens"
+printf '%s\n' '{"ordinal":35,"type":"compacted","payload":{}}' >>"$t"
+codex_reply 110000; expect "Codex warns in the same band in the new context" "about 110k tokens"
+expect "Codex sends the new context warning once" silent
 
 session=s3
 : >"$t"
@@ -71,6 +74,18 @@ for event in Stop PreCompact; do
     *) echo "FAIL Codex $event warning: $out"; fail=$((fail + 1));;
   esac
 done
+
+request=$(printf '{"session_id":"concurrent","transcript_path":"%s","hook_event_name":"PostToolUse"}' "$t")
+for call in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  printf '%s' "$request" | sh "$root/hooks/context-check.sh" --notify >"$work/warning-$call" &
+done
+wait
+warnings=$(grep -l 'Keel context is about 150k tokens' "$work"/warning-* | wc -l)
+if [ "$warnings" -eq 1 ]; then
+  echo "ok   parallel Codex tool completions emit one warning"; pass=$((pass + 1))
+else
+  echo "FAIL parallel Codex tool completions emitted $warnings warnings"; fail=$((fail + 1))
+fi
 
 out=$(printf '{"session_id":"s5","transcript_path":"/nope"}' | sh "$root/hooks/context-check.sh"; echo "exit $?")
 [ "$out" = "exit 0" ] && { echo "ok   a missing transcript is silent, exit 0"; pass=$((pass + 1)); } || { echo "FAIL missing transcript: $out"; fail=$((fail + 1)); }

@@ -19,7 +19,16 @@ main() {
   event=$(json_field hook_event_name)
   [ -f "$transcript" ] || return 0
 
-  used=$(tail -n 400 "$transcript" | codex_context_tokens)
+  state="${TMPDIR:-/tmp}/keel-context-$(printf '%s' "$session" | tr -cd 'A-Za-z0-9-')"
+  # Parallel tool completions share a warning band. Only one reads and updates it.
+  lock="$state.lock"
+  mkdir "$lock" 2>/dev/null || return 0
+  trap 'rmdir "$lock"' EXIT
+  trap 'exit 0' HUP INT TERM
+
+  measurement=$(tail -n 400 "$transcript" | codex_context_tokens)
+  used=${measurement%%|*}
+  window=${measurement#*|}
   [ -n "$used" ] || used=$(context_tokens "$transcript")
   [ -n "$used" ] || return 0
 
@@ -27,12 +36,19 @@ main() {
   [ "$used" -ge "$soft" ] && band=1
   [ "$used" -ge "$hard" ] && band=2
 
-  state="${TMPDIR:-/tmp}/keel-context-$(printf '%s' "$session" | tr -cd 'A-Za-z0-9-')"
-  last=$(cat "$state" 2>/dev/null || echo 0)
-  # After a /compact the size falls: lower the mark so the bands can fire again.
-  [ "$band" -lt "$last" ] && echo "$band" >"$state"
+  previous_band=0 previous_window=
+  if [ -f "$state" ]; then
+    IFS=' ' read -r previous_band previous_window <"$state" || true
+  fi
+  last=${previous_band:-0}
+  # The ordinal may scroll out of the bounded transcript scan. Keep it in the
+  # marker so another compaction can re-arm even if the first reading is high.
+  window=${window:-$previous_window}
+  [ "$window" = "$previous_window" ] || last=0
+  if [ "$band" != "$previous_band" ] || [ "$window" != "$previous_window" ]; then
+    printf '%s%s\n' "$band" "${window:+ $window}" >"$state"
+  fi
   [ "$band" -gt "$last" ] || return 0
-  echo "$band" >"$state"
 
   k=$((used / 1000))
   if [ "$band" -eq 1 ]; then
@@ -59,7 +75,13 @@ json_field() {
 # usage and restart the warning bands at the compaction record.
 codex_context_tokens() {
   LC_ALL=C awk '
-    /"type"[[:space:]]*:[[:space:]]*"compacted"[[:space:]]*,[[:space:]]*"payload"/ { used = "0" }
+    /"type"[[:space:]]*:[[:space:]]*"compacted"[[:space:]]*,[[:space:]]*"payload"/ {
+      used = "0"
+      if (match($0, /"ordinal"[[:space:]]*:[[:space:]]*[0-9]+/)) {
+        window = substr($0, RSTART, RLENGTH)
+        gsub(/[^0-9]/, "", window)
+      }
+    }
     /"type"[[:space:]]*:[[:space:]]*"event_msg"[[:space:]]*,[[:space:]]*"payload"[[:space:]]*:[[:space:]]*[{][[:space:]]*"type"[[:space:]]*:[[:space:]]*"token_count"/ {
       if (!match($0, /"last_token_usage"[[:space:]]*:[[:space:]]*[{][^{}]*[}]/)) next
       usage = substr($0, RSTART, RLENGTH)
@@ -67,7 +89,7 @@ codex_context_tokens() {
       used = substr(usage, RSTART, RLENGTH)
       gsub(/[^0-9]/, "", used)
     }
-    END { if (used != "") print used }
+    END { if (used != "") printf "%s|%s\n", used, window }
   '
 }
 
