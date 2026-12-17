@@ -2,10 +2,8 @@
 # keel merge guard: a PreToolUse hook on Bash. It finds the branches a command would
 # merge (git merge, git pull, gh pr merge), delete (git branch -d/-D/--delete) or push
 # (git push, gh pr create), and denies the command when one of them has a ledger
-# (<git common dir>/keel/<branch>) without a review line, with a finding that has no
-# fixed or refuted line after it, or with a malformed finding line, unless a waived:
-# line exists. Only the lines after the last created line count. The line formats are
-# skills/review/LEDGER.md's, parsed exactly.
+# (<git common dir>/keel/<branch>) without complete review evidence for the
+# branch's verified tree. See skills/review/LEDGER.md for the append-only format.
 # It backstops skipped steps, not an adversary: branches without a ledger, every other
 # command and any parse failure pass, and it always exits 0, because a hook never
 # breaks a session.
@@ -26,12 +24,19 @@ main() {
     [ "$kind" = cd ] && { dir=$(resolve "$dir" "$a"); continue; }
     gdir=$(resolve "$dir" "$a")
     case "$kind" in
-      ref) check "$gdir" "$(branch_of "$gdir" "$b")" ;;
+      ref) check "$gdir" "$(branch_of "$gdir" "$b")" "$b" ;;
       into)
         t=$(branch_of "$gdir" "$b")
         [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t"
         ;;
-      cur) check "$gdir" "$(current "$gdir")" ;;
+      cur)
+        t=$(current "$gdir")
+        case "$b" in
+          HEAD[~^]*) check "$gdir" "$t" "refs/heads/$t${b#HEAD}" ;;
+          @[~^]*) check "$gdir" "$t" "refs/heads/$t${b#@}" ;;
+          *) check "$gdir" "$t" ;;
+        esac
+        ;;
       all) check_all "$gdir" ;;
       nb) move "$gdir" "$b" ;;
       co)
@@ -48,7 +53,7 @@ main() {
 $records
 EOF
   [ -n "$missing" ] || return 0
-  reason="keel merge guard: ${missing}. Run keel:review / write the dispositions (skills/review/LEDGER.md). A waived: line is only for the user's own words."
+  reason="keel merge guard: ${missing}. Run keel:review, record dispositions and verify the checked tree (skills/review/LEDGER.md). A waived: line is only for the user's own words."
   reason=$(printf '%s' "$reason" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
 }
@@ -92,6 +97,10 @@ branch_of() {
   case "$2" in
     '@{-'*'}') git -C "$1" rev-parse --symbolic-full-name "$2" 2>/dev/null | sed 's#^refs/heads/##' ; return 0 ;;
   esac
+  case "$2" in
+    refs/heads/*) printf '%s' "${2#refs/heads/}"; return 0 ;;
+    refs/remotes/*) set -- "$1" "${2#refs/remotes/}" ;;
+  esac
   bo_first=${2%%/*}
   if [ "$bo_first" != "$2" ] && git -C "$1" remote 2>/dev/null | grep -qxF -- "$bo_first"; then
     printf '%s' "${2#*/}"
@@ -117,7 +126,7 @@ check_all() {
   IFS=$ca_ifs
 }
 
-# check <dir> <branch>: adds what the branch's ledger is missing to $missing.
+# check <dir> <branch> [<ref>]: adds what the ledger is missing to $missing.
 check() {
   case "$2" in ''|/*|-*|*..*) return 0 ;; esac
   common=$(git -C "$1" rev-parse --git-common-dir 2>/dev/null) || return 0
@@ -125,48 +134,181 @@ check() {
   case "$common" in /*) ;; *) common="$1/$common" ;; esac
   ledger="$common/keel/$2"
   [ -f "$ledger" ] || return 0
-  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2"
+  ref=${3:-refs/heads/$2}
+  case "$ref" in -|'@{-'*) ref="refs/heads/$2" ;; esac
+  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2|$ref"
   case "$seen" in *"<$key>"*) return 0 ;; esac
   seen="$seen<$key>"
-  what=$(ledger_state "$ledger")
+  what=$(ledger_state "$ledger") || what="an unreadable ledger"
+  case "$what" in
+    "verify "*) what=$(verify_tree "$1" "$ref" "${what#verify }") ;;
+  esac
   [ -n "$what" ] || return 0
   [ -n "$missing" ] && missing="$missing; "
   missing="$missing$2 has $what"
 }
 
-# What a ledger is missing, counting only the lines after its last created line; empty
-# when it is complete or waived.
+# A current ledger returns its object IDs for Git to validate. Legacy ledgers
+# still validate record structure, without requiring objects from old checkouts.
 ledger_state() {
-  awk '
-    /^created / { review = 0; waived = 0; n = 0; nb = 0; split("", open); split("", order); next }
-    /^waived:/ { waived = 1; next }
-    /^review [^ :]+:/ { review = 1; next }
-    /^finding [^ :]+:/ {
-      id = substr($2, 1, length($2) - 1)
-      if (!(id in open)) order[++n] = id
-      open[id] = 1
+  LC_ALL=C awk '
+    function sha(s) { return length(s) >= 7 && length(s) <= 64 && s ~ /^[0-9a-f]+$/ }
+    function invalid(s) {
+      bad = bad (bad == "" ? "" : " | ") s
+    }
+    function reset() {
+      review = waived = count = found = n = 0
+      bad = verified = ""
+      split("", open); split("", order); split("", fixes)
+    }
+    function counts() {
+      if (review && found != count)
+        invalid("review expected " count " findings but recorded " found)
+    }
+    function legacy_count(s,   total, n_axes, axis) {
+      s = tolower(s)
+      if (s ~ /^[0-9]+ findings?([[:space:][:punct:]]|$)/) return s + 0
+      while (match(s, /(^|[.;,|][ \t]+)(standards|spec|code review):?[ \t]+[0-9]+/)) {
+        axis = substr(s, RSTART, RLENGTH)
+        sub(/^.*[ \t]/, "", axis)
+        total += axis
+        n_axes++
+        s = substr(s, RSTART + RLENGTH)
+      }
+      return n_axes ? total : -1
+    }
+    /^created([[:space:]]|$)/ {
+      reset()
+      strict = 0
+      base = $2
+      if ($0 !~ /^created [0-9a-f]+$/ || !sha(base)) invalid("created record: " $0)
       next
     }
-    /^[-*> \t]*[Ff][Ii][Nn][Dd][Ii][Nn][Gg]/ { bad[++nb] = $0; next }
-    ($1 in open) && $2 ~ /^(fixed|refuted):/ { open[$1] = 0; next }
-    ($1 in open) && $2 ~ /^escalated:/ { open[$1] = 2; next }
+    /^verification required$/ {
+      if (strict) invalid("repeated verification requirement")
+      else if (!sha(base)) invalid("verification requirement without a valid created record")
+      else {
+        reset()
+        strict = 1
+      }
+      next
+    }
+    /^waived([[:space:]:]|$)/ {
+      verified = ""
+      text = substr($0, 10, length($0) - 10)
+      if ($0 ~ /^waived: "([^"\\]|\\["\\])+"$/ && text ~ /[^[:space:]]/) waived = 1
+      else invalid("waiver: " $0)
+      next
+    }
+    /^review([[:space:]:]|$)/ {
+      counts()
+      verified = ""
+      summary = substr($0, index($0, ": ") + 2)
+      if ($0 ~ /^review [0-9a-f]+ (0|[1-9][0-9]*): [^[:space:]]/ && sha($2)) {
+        review = $2
+        count = $3 + 0
+        if (legacy_count(summary) != count) invalid("review count disagrees with its summary: " $0)
+      } else if (!strict && $0 ~ /^review [0-9a-f]+: [^[:space:]]/ && sha(substr($2, 1, length($2) - 1))) {
+        count = legacy_count(summary)
+        if (count < 0) invalid("review summary: " $0)
+        else review = substr($2, 1, length($2) - 1)
+      } else invalid("review record: " $0)
+      found = 0
+      next
+    }
+    /^finding [SPC][1-9][0-9]*: [^[:space:]]/ {
+      verified = ""
+      id = substr($2, 1, length($2) - 1)
+      if (!review || (id in open)) invalid("finding must follow its review and have a unique id: " $0)
+      else {
+        order[++n] = id
+        open[id] = 1
+        found++
+      }
+      next
+    }
+    /^[-*> \t]*[Ff][Ii][Nn][Dd][Ii][Nn][Gg]/ {
+      invalid("finding record: " $0)
+      next
+    }
+    /^[^[:space:]]+ (fixed|refuted|escalated)([[:space:]]|:|$)/ {
+      verified = ""
+      if ($0 !~ /^[SPC][1-9][0-9]* (fixed|refuted|escalated): [^[:space:]]/) {
+        invalid("disposition: " $0)
+        next
+      }
+      if (!($1 in open)) next
+      if ($2 == "refuted:" && $0 !~ /refuted: (style, [^[:space:]]|.*("[^"]+"|`[^`]+`))/) {
+        invalid("refutation evidence: " $0)
+        next
+      }
+      open[$1] = $2 == "escalated:" ? 2 : 0
+      fixing_commit = $3
+      sub(/,$/, "", fixing_commit)
+      fixes[$1] = $2 == "fixed:" && sha(fixing_commit) ? fixing_commit : ""
+      next
+    }
+    /^verified([[:space:]:]|$)/ {
+      if ($0 !~ /^verified [0-9a-f]+$/ || (length($2) != 40 && length($2) != 64))
+        invalid("verified tree: " $0)
+      else verified = $2
+      next
+    }
+    tolower($0) ~ /^[-*> \t]*(created|review|verified|waived|verification)([[:space:]:]|$)/ {
+      invalid($0)
+    }
     END {
-      if (waived) exit
-      out = review ? "" : "no review"
-      for (s = 1; s <= 2; s++) {
-        ids = ""
-        for (k = 1; k <= n; k++) if (open[order[k]] == s) ids = ids (ids == "" ? "" : ", ") order[k]
-        if (ids == "") continue
-        out = out (out == "" ? "" : " and ") (s == 1 ? "findings without a disposition: " : "escalated findings without a fixed or refuted answer: ") ids
+      if (!waived) counts()
+      if (bad != "") { print "malformed ledger evidence: " bad; exit }
+      if (!waived && !review) { print "no review"; exit }
+      if (!sha(base)) { print "no valid created record"; exit }
+      if (!waived) {
+        for (s = 1; s <= 2; s++) {
+          ids = ""
+          for (k = 1; k <= n; k++) if (open[order[k]] == s) ids = ids (ids == "" ? "" : ", ") order[k]
+          if (ids == "") continue
+          out = out (out == "" ? "" : " and ") (s == 1 ? "findings without a disposition: " : "escalated findings without a fixed or refuted answer: ") ids
+        }
       }
-      if (nb) {
-        lines = ""
-        for (k = 1; k <= nb; k++) lines = lines (k > 1 ? " | " : "") bad[k]
-        out = out (out == "" ? "" : " and ") "malformed finding lines (the form is finding <id>: <title>): " lines
+      if (out != "") print out
+      else if (strict && verified == "") print "no verified tree for the current review or waiver"
+      else if (strict || verified != "") {
+        out = "verify " base " " (waived ? "-" : review) " " verified
+        if (!waived) for (id in fixes) if (fixes[id] != "") out = out " " fixes[id]
+        print out
       }
-      print out
     }
   ' "$1"
+}
+
+# Verify the tree of the ref being shipped. A reviewed commit can be followed
+# by reviewed fixes. The recorded verification binds their final tree.
+verify_tree() {
+  verify_dir=$1 verify_ref=$2
+  set -- $3
+  verified_tree=$(git -C "$verify_dir" rev-parse --verify -q --end-of-options "$verify_ref^{tree}") || {
+    printf '%s' "no Git tree for $verify_ref"
+    return 0
+  }
+  if [ "$3" != "$verified_tree" ]; then
+    printf '%s' "verified tree is stale for $verify_ref"
+    return 0
+  fi
+  if ! git -C "$verify_dir" rev-parse --verify -q --end-of-options "$1^{commit}" >/dev/null; then
+    printf '%s' "a created record without a valid commit"
+    return 0
+  fi
+  if [ "$2" != - ] && ! git -C "$verify_dir" merge-base --is-ancestor "$2" "$verify_ref" 2>/dev/null; then
+    printf '%s' "a review commit outside the history of $verify_ref"
+    return 0
+  fi
+  shift 3
+  for fix do
+    if ! git -C "$verify_dir" merge-base --is-ancestor "$fix" "$verify_ref" 2>/dev/null; then
+      printf '%s' "a disposition commit outside the history of $verify_ref"
+      return 0
+    fi
+  done
 }
 
 # Reads the hook JSON on stdin and prints one record per directory change or branch:
@@ -396,12 +538,14 @@ parse() {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^(--all|--mirror|--branches)$/) all = 1
-          else if (!dd && o ~ /^-/) { if (o ~ /^(-o|--push-option|--repo|--receive-pack|--exec)$/) p++ }
+          else if (!dd && o ~ /^--repo(=|$)/) { pos = 1; if (o == "--repo") p++ }
+          else if (!dd && o ~ /^-/) { if (o ~ /^(-o|--push-option|--receive-pack|--exec)$/) p++ }
           else if (++pos > 1) {
             nref++
             sub(/^\+/, "", o)
             src = (index(o, ":") ? substr(o, 1, index(o, ":") - 1) : o)
-            if (src ~ /^(HEAD|@)([~^].*)?$/) print "cur\t" cdir
+            if (src == "refs/heads/*" && o ~ /:.*\*/) all = 1
+            else if (src ~ /^(HEAD|@)([~^].*)?$/) print "cur\t" cdir "\t" src
             else if (src != "") ref(cdir, src)
           }
         }
@@ -438,8 +582,6 @@ parse() {
     }
 
     function ref(cdir, b) {
-      sub(/^refs\/heads\//, "", b)
-      sub(/^refs\/remotes\//, "", b)
       if (b != "") print "ref\t" cdir "\t" b
     }
   '

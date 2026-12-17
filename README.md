@@ -99,7 +99,7 @@ user describes work
 
 Gates are the only planned stops, along with debug's boundary decision (without a question tool its recommendation stands), build's finish question (a one-way door) and retro's pick. Each gate is a structured question with the material to decide on in its preview. Between them keel keeps moving. It stops early only for a decision the spec doesn't settle, a one-way door (push, merge to main, delete, migrate real data), a suite it can't turn green, or a dirty working tree when a build starts.
 
-**The merge guard.** A hook (`hooks/merge-guard.sh`) refuses `git merge`, `git pull` of another branch, `git branch -d`, `git push`, `gh pr create` and `gh pr merge` on a branch keel created until keel:review has recorded its findings and each one is fixed or refuted in the branch's ledger (`.git/keel/<branch>`, never committed; formats in [LEDGER.md](skills/review/LEDGER.md)). The refusal names the branch and the open findings. To skip review on a branch, tell the agent so: it writes your words as a `waived:` line. Branches keel didn't create are never blocked.
+**The merge guard.** A hook (`hooks/merge-guard.sh`) checks recognizable local merge, pull, branch delete, push and PR commands for branches with a Keel ledger. It requires recorded review and resolved findings, or an explicit waiver in the user's words. New and upgraded ledgers also require a passing check record for the Git tree being shipped. Name the PR head when you know it. With a PR number or URL, the guard can check the current local branch, and identifying the remote head requires a separate lookup. The [ledger format](skills/review/LEDGER.md) covers verification and existing records.
 
 ## State lives in your repo
 
