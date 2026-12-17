@@ -121,11 +121,11 @@ Keel can pick up after a crash, `/clear`, or a new day. It checks the saved plan
 
 ## Long sessions
 
-Answers get worse as a context window fills ([context rot](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)), so keel watches the session size. A hook runs when you send a message and after each question or subagent returns. It reads the current size from the transcript and sends the agent one note when the session passes 100k tokens, and a firmer one at 140k. The bands are absolute token counts, not a share of the window, because quality drops with length even in a 1M window.
+Answers get worse as a context window fills ([context rot](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)), so Keel watches the session size in Claude Code and Codex. It uses the current input size to warn once at 100k tokens and again at 140k. Claude Code checks when you send a message and after a question or subagent returns. Codex checks when you send a message, after tools run, before automatic compaction, and at the end of a turn.
 
 When you approve the tasks, Keel recommends starting the build in a new chat. Open one in the same repository, or run `/clear`, and use the continuation prompt Keel provides. The saved plan and tasks carry the decisions into the new chat.
 
-If a chat grows long during another phase, Keel offers to save the progress and give you a prompt for a fresh chat. Set `KEEL_CONTEXT_SOFT` and `KEEL_CONTEXT_HARD` (in tokens) to adjust Claude Code's warnings. Other hosts can offer a handoff at the next decision point.
+If a chat grows long during another phase, Keel offers to save the progress and give you a prompt for a fresh chat. Set `KEEL_CONTEXT_SOFT` and `KEEL_CONTEXT_HARD` (in tokens) to adjust the warnings. Other hosts can offer a handoff at the next decision point.
 
 ## Other harnesses
 

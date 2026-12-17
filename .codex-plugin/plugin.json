@@ -19,6 +19,7 @@
     "workflow"
   ],
   "skills": "./skills/",
+  "hooks": ["./hooks/hooks.json", "./hooks/codex-context.json"],
   "interface": {
     "displayName": "Keel",
     "shortDescription": "Plan, build, and review code",
