@@ -24,9 +24,9 @@ Autonomous from here: between the start and the finish question, stop only for f
 1. Give the summary, with evidence: tickets done (spec mode), test count before → after (inline mode: the tests the diff added, and any pre-existing failures), the full-suite output line, review findings per axis from the ledger (fixed / refuted / escalated), and each refuted or escalated item's evidence or outcome.
 2. Spec mode: call the Skill tool with "keel:retro"; its commits land on the feature branch. Inline mode: If there is a concrete prevention idea, add one sentence to each preview and invite the user to ask how to prevent a repeat. An explicit request for prevention ideas (including "retro") calls the Skill tool with "keel:retro", before any finish action selected in the same reply. Ask the finish question again when no action was selected.
 3. Ask through `AskUserQuestion` on its own, "What should I do with the finished branch?" Offer *Merge into <starting branch> locally* / *Push and open a <draft, if applicable> pull request* / *Leave the branch as is*. In each preview, name the branch and explain the action. Follow the plain-text fallback where needed. Wait for an explicit action before merging or pushing. Merge is one Bash call, `git checkout <starting branch> && git merge --no-ff <feature branch> && git diff --quiet <feature branch> HEAD`, then the full suite only when the diff check fails. A PR means call the Skill tool with "keel:pr" for the body, then `gh pr create`.
-4. Remove any keel worktrees still listed by `git worktree list`.
+4. In spec mode, run `worktree.sh cleanup <integration> <ticket-file>` for this build's done tickets. Report preserved worktrees.
 
-Done when the user's pick is carried out and `git worktree list` shows only the main worktree.
+Done when the user's pick is carried out and eligible ticket checkouts are removed.
 
 ## Done
 

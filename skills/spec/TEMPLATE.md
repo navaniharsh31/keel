@@ -4,6 +4,8 @@ Status: draft
 Branch:
 Base:
 
+<!-- After task approval, keel:tickets adds Tickets: <N> here and the Approved ticket list below. -->
+
 <!-- When keel:build sets `Status: done`, it adds this line below `Base:`: "This spec is a historical record. Code, GLOSSARY.md and ADRs win on conflict." -->
 
 ## Problem Statement

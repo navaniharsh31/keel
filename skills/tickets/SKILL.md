@@ -7,6 +7,10 @@ description: Splits an approved plan into independently testable tasks and shows
 
 Break an approved spec into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. The tickets form a **task graph**, not a list of steps.
 
+## Resume approved tasks
+
+If the spec already has `Tickets: <N>` and an **Approved ticket list**, use that list to write missing ticket files. Preserve existing files and prior decisions. Check ticket numbers against the list, then verify that all N files exist. Continue to build or give the fresh-session prompt as originally agreed. Only return to the user when the approved list cannot be recovered or resolving a discrepancy would change it.
+
 ## Steps
 
 ### 1. Read the spec and look for prefactoring
@@ -56,6 +60,8 @@ On anything but *Approve the tasks*, revise and ask both again.
 Done when the user picks *Approve the tasks*.
 
 ### 4. Write the tickets
+
+Before writing any ticket files, make a single edit to the spec that records `Tickets: <N>` in the header and the complete approved breakdown under **Approved ticket list**. Include the numbered list, blocking edges, and whether the user chose this or a fresh session so an interruption can be resumed from disk.
 
 Write one file per ticket under `docs/specs/<slug>/tickets/<NN>-<ticket-slug>.md`, numbered from `01` in dependency order (blockers first), from [TEMPLATE.md](TEMPLATE.md). One ticket per file, never a single combined file.
 
