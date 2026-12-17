@@ -2,6 +2,10 @@
 
 Read by keel:build when it is called with a spec. Steps 1 and 2 pick the entry; then run steps 3 to 6, and end with the Finish steps in [SKILL.md](SKILL.md).
 
+## Verify the approved tickets
+
+Run `sh <this skill's directory>/ticket-state.sh <spec>` at every entry. It prints the next action, done count, expected count, and file count. For `repair-tickets`, call the Skill tool with "keel:tickets" to restore the missing files from the approved list before continuing. For `check-tickets`, verify the files and edges against the approved list, repairing only an unambiguous discrepancy. `write-tickets` is a legacy spec with no ticket files yet and goes to keel:tickets. Specs with files but no recorded count use the materialized list.
+
 ## 1. Preflight (first entry, spec `Status: approved`)
 
 - The working tree may hold only keel's own uncommitted artifacts (`docs/specs/<slug>/`, `GLOSSARY.md`, `docs/adr/`). Anything else: stop and ask.
@@ -14,27 +18,28 @@ Done when the integration branch exists and that commit is its tip.
 
 ## 2. Resume (re-entry, spec `Status: building`)
 
-The branches are the truth. Check out `Branch:`, and read the "before" count from the body of the `docs(<slug>): spec and tickets` commit. For each ticket marked `in-progress`, find its `feat(<slug>): <NN> ` commit:
+The branches are the truth. Locate the integration checkout using `git worktree list --porcelain` and work there if it already exists. Only switch a different checkout if it has no staged, unstaged, or untracked changes. Use `git checkout --no-overwrite-ignore <integration branch>` to protect ignored files as well. Read the "before" count from the body of the `docs(<slug>): spec and tickets` commit. For each ticket marked `in-progress` or `done`, find its `feat(<slug>): <NN> ` commit:
 
-- on the integration branch: the ticket is done;
-- only on its ticket branch: it finished but never merged, so dispatch its merger (step 3);
-- nowhere: set it back to `ready`. Its leftover worktree (`git worktree list`), or uncommitted changes on the integration branch if it ran there, is the state its next implementer continues from.
+- On the integration branch: the ticket is done.
+- Only on its ticket branch: dispatch its merger when the integration checkout is clean.
+- Nowhere: resume unfinished work at its original location, as described below. A `done` header with no matching commit needs reconciliation before moving to review.
 
-Tickets marked `blocked` carry their question in Notes and rejoin the blocked protocol below.
+If uncommitted work belongs to the in-progress ticket that used the integration checkout, continue that ticket there and finish it before merging. If the owner of work in the integration checkout is unclear, preserve the changes and resolve the ambiguity before merging. Tickets marked `blocked` carry their question in Notes and rejoin the blocked protocol below.
 
-Done when the integration branch is checked out and no ticket is `in-progress` without a merger dispatched.
+Done when each interrupted ticket is identified as merged, ready to merge, or assigned its original checkout or branch for implementation.
 
 ## 3. Frontier loop
 
 The **frontier** is every `ready` ticket whose blockers are all `done`. Repeat until every ticket is `done`:
 
 - **Bookkeeping commit.** Before each dispatch wave, write every header change since the last one (`in-progress` for the tickets about to go, `blocked` or `ready` transitions with their Notes, `Commit: <SHA>` on tickets that finished) and commit as `chore(<slug>): dispatch <NN, NN>`. This keeps the tree clean for merges and worktrees.
-- **One ticket, nothing else in flight:** dispatch one implementer subagent on the integration branch itself.
-- **Otherwise:** for each frontier ticket, up to 3 in flight at once, create a worktree from the integration tip, `git worktree add ../<repo>-keel-<slug>-<NN> -b <integration branch>-<NN> <integration branch>`, and dispatch an implementer subagent into it. Dispatch them in parallel, in the background where the harness allows.
+- **Existing ticket checkout or branch:** Before the fresh placement rules, run `sh <this skill's directory>/worktree.sh find <integration branch> <NN>` and check for the local `<integration branch>-<NN>` ref. Reuse the checkout including its edits. When the ref exists without a checkout, use `worktree.sh open <integration branch> <NN> <path>` to reattach it at its existing commit. If Git still registers an unavailable checkout, preserve its registration and resolve the location. When the interrupted ticket holds work in the integration checkout, continue it there.
+- **One fresh ticket, nothing else in flight:** dispatch one implementer subagent on the integration branch itself.
+- **Otherwise:** for each fresh frontier ticket, up to 3 in flight at once, use `worktree.sh open <integration branch> <NN> <path>` with the harness's worktree location (default: `<repo>-keel-<slug>-<NN>` beside the repository). This records ownership for cleanup. Dispatch implementers in parallel where the harness allows.
 - Build each implementer prompt from [IMPLEMENTER.md](IMPLEMENTER.md): context pointers, never copies, except the hard constraints, which you quote word for word from the spec.
-- **When an implementer reports done** from a worktree, dispatch a merger subagent from [MERGER.md](MERGER.md), one merger at a time. After a green merge, remove that worktree and delete its merged branch (`git branch -d`). Then recompute the frontier and dispatch newly unblocked tickets right away.
+- **When an implementer reports done** from a worktree, dispatch a merger subagent from [MERGER.md](MERGER.md), one merger at a time, after the integration checkout is available and clean. After a green merge and recording `Status: done` in the integration ticket, run `worktree.sh cleanup <integration branch> <ticket-file>`. Then recompute the frontier and dispatch newly unblocked tickets.
 - **Blocked protocol.** An implementer that reports `BLOCKED: <question>` has guessed nothing. Set its ticket to `blocked` with the question in its Notes, and keep working the rest of the frontier. When nothing else can move, put every open question to the user at once (an unplanned stop), set each ticket back to `ready` with the answer in its Notes, and re-dispatch it into its existing worktree with the answer in `Continue from:`.
-- An implementer or merger that reports `RED:` after a real attempt is an unplanned stop: show the failing tests and ask. A merger's `RED:` means it undid the merge, so the integration branch is still green; keep the ticket branch and its worktree for the retry.
+- An implementer or merger that reports `RED:` after a real attempt is an unplanned stop: show the failing tests and ask. A merger's `RED:` reports whether it safely restored the prior tip or preserved unexpected changes for inspection. Keep the ticket branch and worktree for the retry.
 
 Done when every ticket is `done` on the integration branch and the full suite is green there.
 

@@ -35,7 +35,7 @@ mkdir -p "$work/none"
 expect "no spec prints only the router" "$work/none" none
 
 spec "$work/flight" tip-calc building done done in-progress ready ready
-expect "in flight reports 2/5 and keel:build" "$work/flight" "In flight: tip-calc (2/5 tickets done, status building). Offer to resume with keel:build."
+expect "legacy build can continue" "$work/flight" "In flight: tip-calc (2/5 tasks complete). Continue building with keel:build."
 
 spec "$work/done" tip-calc done done done
 expect "a done spec is not in flight" "$work/done" none
@@ -45,10 +45,29 @@ printf '# Spec: tip-calc\n\nStatus: done\nBase: abc1234\n%s\n' 'This spec is a h
 expect "a done spec with the historical-record note is not in flight" "$work/history" none
 
 spec "$work/notickets" dark-mode approved
-expect "an approved spec with no tickets offers keel:tickets" "$work/notickets" "In flight: dark-mode (0/0 tickets done, status approved). Offer to resume with keel:tickets."
+expect "legacy plan without tickets offers to draft them" "$work/notickets" "Break the plan into tasks with keel:tickets."
+
+spec "$work/short" billing approved ready
+printf 'Tickets: 3\n' >>"$work/short/docs/specs/billing/spec.md"
+expect "a partially written approved list is repaired before building" "$work/short" "In flight: billing (0/3 tasks complete). Write the remaining approved tasks with keel:tickets."
+
+spec "$work/blocked" billing building done blocked ready
+printf 'Tickets: 3\n' >>"$work/blocked/docs/specs/billing/spec.md"
+printf '**Blocked by:** 02\n' >>"$work/blocked/docs/specs/billing/tickets/03-t.md"
+expect "blocked work asks for the open decision" "$work/blocked" "Resolve the open decisions with keel:build."
+printf 'Blocked by: 01\n' >"$work/blocked/docs/specs/billing/tickets/04-t.md"
+printf 'Status: ready\n' >>"$work/blocked/docs/specs/billing/tickets/04-t.md"
+sed 's/^Tickets: 3$/Tickets: 4/' "$work/blocked/docs/specs/billing/spec.md" >"$work/blocked/spec"
+mv "$work/blocked/spec" "$work/blocked/docs/specs/billing/spec.md"
+expect "an independent ready ticket can proceed past a blocked ticket" "$work/blocked" "Continue building with keel:build."
+
+spec "$work/review" billing building done done done
+printf 'Tickets: 3\n' >>"$work/review/docs/specs/billing/spec.md"
+expect "all finished tickets proceed to review" "$work/review" "Check review and test evidence with keel:build."
 
 spec "$work/draft" billing draft
 expect "a draft spec is not in flight" "$work/draft" none
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
+sh "$root/scripts/test-build-worktree.sh"

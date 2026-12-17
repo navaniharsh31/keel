@@ -39,10 +39,8 @@ copy_router() {
   dest=$1
   mkdir -p "$dest/hooks"
   rename < "$root/hooks/flow.md" > "$dest/hooks/flow.md"
-  cp -p "$root/hooks/session-start.sh" "$dest/hooks/session-start.sh"
-  # The in-flight line names the resume skill; spell it the installed way.
-  sed -i.bak 's/next=keel:build/next=keel-build/; s/next=keel:tickets/next=keel-tickets/' "$dest/hooks/session-start.sh"
-  rm -f "$dest/hooks/session-start.sh.bak"
+  cp -p "$root/skills/build/ticket-state.sh" "$dest/hooks/"
+  sed 's/skill_prefix=keel:/skill_prefix=keel-/' "$root/hooks/session-start.sh" > "$dest/hooks/session-start.sh"
 }
 
 case "$mode" in
