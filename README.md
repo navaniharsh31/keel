@@ -131,18 +131,25 @@ If a chat grows long during another phase, Keel offers to save the progress and 
 
 The skills are written once, in Claude Code's terms. flow.md carries a short translation table (skill loader, question tool, subagent tool) for everything else.
 
-The merge guard is a Claude Code hook, so it runs only there. In Codex and OpenCode the skills still write the ledger, but nothing refuses a merge or push that skips review.
+Claude Code and Codex's bundled hooks run the merge guard. OpenCode and the legacy Codex router use the ledger as workflow guidance.
 
-### Codex (install tested on 0.142.3; end-to-end smoke test pending)
+### Codex (native install verified on CLI 0.177.4)
+
+```sh
+codex plugin marketplace add navaniharsh31/keel
+codex plugin add keel@keel
+```
+
+Run `/hooks` in Codex to review and trust Keel's bundled hook definitions, then start a fresh session. The plugin supplies the `keel:<name>` skills, the router, and the command guard. If you previously installed the separate router, remove Keel's `SessionStart` entry from your user or project `hooks.json` so the router runs once. Decisions use numbered choices when the structured question tool is unavailable. The [installation smoke test](evals/README.md#codex-native-install-verified-on-2026-12-17) records the observed behavior. See also the [Codex hook guide](https://learn.chatgpt.com/docs/hooks).
+
+Use the following legacy fallback only if your Codex version cannot load the plugin's bundled hooks. The manual router was tested on CLI 0.142.3.
 
 ```sh
 git clone https://github.com/navaniharsh31/keel ~/keel
-codex plugin marketplace add navaniharsh31/keel
-codex plugin add keel@keel                 # the skills, as keel:<name>
-~/keel/scripts/install.sh codex ~/.codex   # the router hook (or <repo>/.codex)
+~/keel/scripts/install.sh codex ~/.codex   # or <repo>/.codex
 ```
 
-Codex 0.142 plugins can't ship hooks, so the router is a user or repo `hooks.json` that runs keel's `session-start.sh`. Run `/hooks` once in Codex to trust it. Gates fall back to a numbered plain-text list outside Plan mode, because Codex's question tool is Plan-mode only.
+This adds the router to `hooks.json`. Review and trust it with `/hooks`.
 
 ### OpenCode (tested on 1.18.30 and 2.0.20)
 
