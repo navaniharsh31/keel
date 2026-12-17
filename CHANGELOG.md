@@ -4,6 +4,10 @@ All notable changes to keel are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- Use Codex's current token count to warn about long sessions and offer a handoff during a build or before automatic compaction.
+
 ## [0.1.2] - 2026-12-17
 
 ### Changed

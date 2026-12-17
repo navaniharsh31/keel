@@ -65,11 +65,20 @@ class Model(BaseHTTPRequestHandler):
                 "name": "exec_command",
                 "arguments": json.dumps({"cmd": "git merge --ff-only feat/smoke"}),
             }
+        elif number == 3:
+            item = {
+                "type": "function_call",
+                "id": "check",
+                "call_id": "check",
+                "name": "exec_command",
+                "arguments": json.dumps({"cmd": "printf '%s\\n' keel-smoke"}),
+            }
         else:
             item = message("done", "Checked the merge guard.")
+        input_tokens = 105_000 if number == 1 else 150_000
         response = {
             "id": f"response-{number}",
-            "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+            "usage": {"input_tokens": input_tokens, "output_tokens": 1, "total_tokens": input_tokens + 1},
         }
         events = [
             {"type": "response.created", "response": response},
@@ -152,6 +161,8 @@ def smoke(root):
         config = codex_directory / "config.toml"
         config.write_text(f"""model = "keel-smoke"
 model_provider = "keel_smoke"
+model_context_window = 400000
+model_auto_compact_token_limit = 350000
 approval_policy = "never"
 sandbox_mode = "workspace-write"
 
@@ -180,11 +191,18 @@ stream_max_retries = 0
             require(any(invocation in text for text in messages(first, "user")),
                     "Codex should load the named skill from the installed plugin")
             print("ok   one native router injection and a named skill loaded from plugin cache")
-
             codex(*options, "resume", "--json", thread, ANSWER)
-            _, resumed, guard_result = server.requests
+            _, resumed, guard_result, after_tool = server.requests
             require(ANSWER in messages(resumed, "user"), "the resumed turn should receive the user's answer")
             print("ok   the next turn receives the gate answer")
+            # exec --json omits the UI's hook messages. If Stop misses the soft
+            # warning, UserPromptSubmit would see the 105k count on resume.
+            require(not any("about 105k tokens" in text for text in messages(resumed, "developer")),
+                    "the end-of-turn Codex warning should not be repeated when the user replies")
+            require(any("about 150k tokens, past the point" in text and "keel:handoff" in text
+                        for text in messages(after_tool, "developer")),
+                    "Codex should give the agent handoff guidance during a tool-using turn")
+            print("ok   Codex receives handoff guidance during a turn without repeating the soft warning")
             denied = any(
                 entry.get("type") == "function_call_output"
                 and entry.get("call_id") == "merge"
