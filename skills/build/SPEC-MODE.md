@@ -18,7 +18,7 @@ Done when the integration branch exists and that commit is its tip.
 
 ## 2. Resume (re-entry, spec `Status: building`)
 
-The branches are the truth. Locate the integration checkout using `git worktree list --porcelain` and work there if it already exists. Only switch a different checkout if it has no staged, unstaged, or untracked changes. Use `git checkout --no-overwrite-ignore <integration branch>` to protect ignored files as well. Read the "before" count from the body of the `docs(<slug>): spec and tickets` commit. For each ticket marked `in-progress` or `done`, find its `feat(<slug>): <NN> ` commit:
+The branches are the truth. Locate the integration checkout using `git worktree list --porcelain` and work there if it already exists. Only switch a different checkout if it has no staged, unstaged, or untracked changes. Use `git checkout --no-overwrite-ignore <integration branch>` to protect ignored files as well. Read the "before" count from the body of the `docs(<slug>): spec and tickets` commit. If the local ledger is missing, run `sh <this skill's directory>/../review/resume-ledger.sh <spec>` in this checkout. A restored ledger requires fresh review here, including when all tickets are already done. If the helper cannot establish the branch and its base from the initialization commit, leave local tracking untouched and resolve the history before finishing. For each ticket marked `in-progress` or `done`, find its `feat(<slug>): <NN> ` commit:
 
 - On the integration branch: the ticket is done.
 - Only on its ticket branch: dispatch its merger when the integration checkout is clean.
@@ -45,7 +45,7 @@ Done when every ticket is `done` on the integration branch and the full suite is
 
 ## 4. Review
 
-Call the Skill tool with "keel:review" with the fixed point = the `Base:` SHA and the spec path. Done when its summary line gives a count and a worst issue per axis. Reviewing the diff yourself is not this step.
+For a legacy ledger, follow [LEDGER.md](../review/LEDGER.md) to upgrade before review. Call the Skill tool with "keel:review" with the fixed point = the `Base:` SHA and the spec path. Keep the reviewed commit SHA. Done when its summary line gives a count and a worst issue per axis.
 
 ## 5. Fix
 
@@ -55,7 +55,7 @@ Dispatch one fixer subagent with the review report, the spec path, the ledger pa
 2. Fix what you reproduced.
 3. Write one disposition line per finding in the forms and by the rules of `<this skill's directory>/../review/SKILL.md` step 6 (and its LEDGER.md before refuting).
 4. Keep existing tests and test config as they are, except where a test's expectation is what the work changes (keel:tdd's probes rule, with a reason in your report). Getting green is never that reason; if a test looks wrong, report `BLOCKED:`.
-5. In one Bash call under `set -o pipefail`, run the full suite, commit as `fix(<slug>): review findings`, and append the dispositions. If the suite stays red after a real attempt, report `RED:` with the failing tests.
+5. In one Bash call under `set -o pipefail`, run the full suite `&&` commit as `fix(<slug>): review findings` (if files changed) `&&` append the dispositions. Report the fix commit SHA for final verification. If the suite stays red after a real attempt, report `RED:` with the failing tests.
 6. Report in 150 words or fewer, with every escalated question.
 
 A fixer that reports `BLOCKED:`, `RED:` or an escalated finding is an unplanned stop: show it and ask, then write each answer to the ledger as keel:review's step 6 says.
@@ -64,4 +64,4 @@ Done when the fixer reports green and every finding id is fixed or refuted in th
 
 ## 6. Close the spec
 
-Set the spec's `Status: done` with the header line `This spec is a historical record. Code, GLOSSARY.md and ADRs win on conflict.` below `Base:`, add the last `Commit:` notes, and commit as `docs(<slug>): done`. Then run Finish in SKILL.md.
+Set the spec's `Status: done` with the header line `This spec is a historical record. Code, GLOSSARY.md and ADRs win on conflict.` below `Base:`, add the last `Commit:` notes, and commit as `docs(<slug>): done` where planning files are tracked. Keep the SHA of each closing commit. Then run Finish in SKILL.md, including checks after retro.

@@ -166,3 +166,4 @@ check "the guard allows the merge once review and verification exist" allowed
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
+sh "$root/scripts/test-review-finish.sh"

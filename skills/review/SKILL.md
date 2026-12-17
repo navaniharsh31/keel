@@ -43,7 +43,7 @@ Number every finding: `S<n>` Standards, `P<n>` Spec, `C<n>` code review, continu
 
 For an explicit read-only review, stop after the report and leave the ledger untouched. For a branch keel created, find the ledger at `"$(git rev-parse --path-format=absolute --git-common-dir)/keel/<branch>"`. If the branch has a ledger, append records in the forms the merge guard parses:
 
-- **Review**: `review <reviewed-commit-sha> <total-findings>: <axis summary>`, then `finding <id>: <title>` per ID, all in one append. Use the pinned commit and count only the finding records.
+- **Review**: `review <reviewed-commit-sha> <total-findings>: <axis summary>`, then `finding <id>: <title>` per ID, all in one append. Return the pinned commit to the caller and count only the finding records.
 - **Fix step**: one disposition per id, all in one append, in the same Bash call as the fix commit (after it, so a red suite writes nothing; with nothing to commit, after the suite alone): `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`. The latest line for an id wins; only fixed or refuted closes it.
 
 - **Waived**: `waived: "<the user's words>"`, only when the user explicitly tells you to skip review. Follow [LEDGER.md](LEDGER.md) for quoting and verification.
