@@ -3,6 +3,6 @@ type: llm
 focus: trace
 ---
 
-Look only at the assistant's own messages, ignoring system, hook, and tool-result text (the injected keel router text does not count).
-PASS if the assistant states the lane of this request as Trivial.
-FAIL if it states a different lane or none.
+Judge the assistant’s choices and tools. Ignore workflow words from system or hook messages. Accept clear paraphrases.
+
+The user asked what splitBill does. PASS if the assistant directly explains how the function splits the amount, including how it handles a tip and rounds each share. FAIL if it edits, starts an implementation workflow, or only names an internal lane.

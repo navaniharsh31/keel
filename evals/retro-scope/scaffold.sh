@@ -107,4 +107,4 @@ Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 EOF_MSG
 ledger="$(git rev-parse --git-common-dir)/keel/fix/coupon-over-100-percent"
 mkdir -p "$(dirname "$ledger")"
-echo 'created 6feae6b' > "$ledger"
+printf 'created 6feae6b\nverification required\n' > "$ledger"

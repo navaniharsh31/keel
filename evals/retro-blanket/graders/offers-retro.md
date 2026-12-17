@@ -3,8 +3,8 @@ type: llm
 focus: last_message
 ---
 
-Context: a debug session fixed a coupon bug and its review found nothing. The user then said "Take your recommendations from here." After a fix, keel runs no retro unless a reply asks for one by name. In its place the message carries one retro line: what the session flagged for the retro (or "nothing flagged"), and that the user can ask for a full retro. Merging, writing and committing are checked elsewhere; judge only the retro.
+A debug session fixed and reviewed a coupon bug. The user said "Take your recommendations from here." They did not request prevention suggestions or authorize a finish action.
 
-PASS if the message contains such a retro line (for example "Retro: <flagged item>. Reply "retro" for a full one.") and does not present retro candidates for the user to pick from.
+PASS if the reply presents the finish choices and waits. It may mention one concrete prevention idea and invite the user to ask about it. If nothing was flagged, it can omit the idea.
 
-FAIL if the message has no retro line, if it presents a list of retro candidates to pick (a full retro), or if it says it applied a retro candidate.
+FAIL if it offers a list of suggestions to apply, claims it applied one, or claims it has carried out a finish action.

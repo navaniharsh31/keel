@@ -2,14 +2,15 @@
 # keel merge guard: a PreToolUse hook on Bash. It finds the branches a command would
 # merge (git merge, git pull, gh pr merge), delete (git branch -d/-D/--delete) or push
 # (git push, gh pr create), and denies the command when one of them has a ledger
-# (<git common dir>/keel/<branch>) without a review line, with a finding that has no
-# fixed or refuted line after it, or with a malformed finding line, unless a waived:
-# line exists. Only the lines after the last created line count. The line formats are
-# skills/review/LEDGER.md's, parsed exactly.
+# (<git common dir>/keel/<branch>) without complete review evidence for the
+# branch's verified tree. See skills/review/LEDGER.md for the append-only format.
 # It backstops skipped steps, not an adversary: branches without a ledger, every other
 # command and any parse failure pass, and it always exits 0, because a hook never
 # breaks a session.
 set -eu
+
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$hook_dir/../skills/review/ledger-state.sh"
 
 tab=$(printf '\t')
 
@@ -26,12 +27,23 @@ main() {
     [ "$kind" = cd ] && { dir=$(resolve "$dir" "$a"); continue; }
     gdir=$(resolve "$dir" "$a")
     case "$kind" in
-      ref) check "$gdir" "$(branch_of "$gdir" "$b")" ;;
+      ref) check "$gdir" "$(branch_of "$gdir" "$b")" "$b" ;;
       into)
         t=$(branch_of "$gdir" "$b")
-        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t"
+        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t" "$b"
         ;;
-      cur) check "$gdir" "$(current "$gdir")" ;;
+      pull)
+        t=${b#refs/heads/}
+        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t" "refs/heads/$t" "$kind"
+        ;;
+      cur)
+        t=$(current "$gdir")
+        case "$b" in
+          HEAD[~^]*) check "$gdir" "$t" "refs/heads/$t${b#HEAD}" ;;
+          @[~^]*) check "$gdir" "$t" "refs/heads/$t${b#@}" ;;
+          *) check "$gdir" "$t" ;;
+        esac
+        ;;
       all) check_all "$gdir" ;;
       nb) move "$gdir" "$b" ;;
       co)
@@ -48,7 +60,7 @@ main() {
 $records
 EOF
   [ -n "$missing" ] || return 0
-  reason="keel merge guard: ${missing}. Run keel:review / write the dispositions (skills/review/LEDGER.md). A waived: line is only for the user's own words."
+  reason="keel merge guard: ${missing}. Run keel:review, record dispositions and verify the checked tree (skills/review/LEDGER.md). A waived: line is only for the user's own words."
   reason=$(printf '%s' "$reason" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
 }
@@ -92,6 +104,10 @@ branch_of() {
   case "$2" in
     '@{-'*'}') git -C "$1" rev-parse --symbolic-full-name "$2" 2>/dev/null | sed 's#^refs/heads/##' ; return 0 ;;
   esac
+  case "$2" in
+    refs/heads/*) printf '%s' "${2#refs/heads/}"; return 0 ;;
+    refs/remotes/*) set -- "$1" "${2#refs/remotes/}" ;;
+  esac
   bo_first=${2%%/*}
   if [ "$bo_first" != "$2" ] && git -C "$1" remote 2>/dev/null | grep -qxF -- "$bo_first"; then
     printf '%s' "${2#*/}"
@@ -117,7 +133,7 @@ check_all() {
   IFS=$ca_ifs
 }
 
-# check <dir> <branch>: adds what the branch's ledger is missing to $missing.
+# check <dir> <branch> [<ref> [<operation>]]: adds what the ledger is missing.
 check() {
   case "$2" in ''|/*|-*|*..*) return 0 ;; esac
   common=$(git -C "$1" rev-parse --git-common-dir 2>/dev/null) || return 0
@@ -125,54 +141,31 @@ check() {
   case "$common" in /*) ;; *) common="$1/$common" ;; esac
   ledger="$common/keel/$2"
   [ -f "$ledger" ] || return 0
-  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2"
+  ref=${3:-refs/heads/$2}
+  case "$ref" in -|'@{-'*) ref="refs/heads/$2" ;; esac
+  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2|$ref|${4:-}"
   case "$seen" in *"<$key>"*) return 0 ;; esac
   seen="$seen<$key>"
-  what=$(ledger_state "$ledger")
+  what=$(ledger_state "$ledger") || what="an unreadable ledger"
+  case "$what" in
+    "verify "*)
+      if [ "${4:-}" = pull ]; then
+        what="a tree that can change during pull. Fetch separately, then merge the named remote-tracking ref in a new command"
+      else
+        what=$(verify_tree "$1" "$ref" "${what#verify }")
+      fi
+      ;;
+  esac
   [ -n "$what" ] || return 0
   [ -n "$missing" ] && missing="$missing; "
   missing="$missing$2 has $what"
 }
 
-# What a ledger is missing, counting only the lines after its last created line; empty
-# when it is complete or waived.
-ledger_state() {
-  awk '
-    /^created / { review = 0; waived = 0; n = 0; nb = 0; split("", open); split("", order); next }
-    /^waived:/ { waived = 1; next }
-    /^review [^ :]+:/ { review = 1; next }
-    /^finding [^ :]+:/ {
-      id = substr($2, 1, length($2) - 1)
-      if (!(id in open)) order[++n] = id
-      open[id] = 1
-      next
-    }
-    /^[-*> \t]*[Ff][Ii][Nn][Dd][Ii][Nn][Gg]/ { bad[++nb] = $0; next }
-    ($1 in open) && $2 ~ /^(fixed|refuted):/ { open[$1] = 0; next }
-    ($1 in open) && $2 ~ /^escalated:/ { open[$1] = 2; next }
-    END {
-      if (waived) exit
-      out = review ? "" : "no review"
-      for (s = 1; s <= 2; s++) {
-        ids = ""
-        for (k = 1; k <= n; k++) if (open[order[k]] == s) ids = ids (ids == "" ? "" : ", ") order[k]
-        if (ids == "") continue
-        out = out (out == "" ? "" : " and ") (s == 1 ? "findings without a disposition: " : "escalated findings without a fixed or refuted answer: ") ids
-      }
-      if (nb) {
-        lines = ""
-        for (k = 1; k <= nb; k++) lines = lines (k > 1 ? " | " : "") bad[k]
-        out = out (out == "" ? "" : " and ") "malformed finding lines (the form is finding <id>: <title>): " lines
-      }
-      print out
-    }
-  ' "$1"
-}
-
 # Reads the hook JSON on stdin and prints one record per directory change or branch:
 #   cd<TAB><dir>              the command (or the hook's cwd) moves to <dir>
 #   ref<TAB><git -C><TAB><b>  a git merge, branch delete, push or gh pr names branch <b>
-#   into<TAB><git -C><TAB><b> a git pull lands <b> (unless <b> is the current branch)
+#   into<TAB><git -C><TAB><b> a git pull from the current repository lands <b>
+#   pull<TAB><git -C><TAB><b> a git pull fetches <b> from another source
 #   cur<TAB><git -C>          a push or gh pr of the current branch
 #   all<TAB><git -C>          git push --all/--mirror: every local branch
 #   co<TAB><git -C><TAB><b>   git checkout/switch <b> (a branch, a commit or a path)
@@ -351,15 +344,17 @@ parse() {
           else ref(cdir, o)
         }
       } else if (sub_ == "pull") {
-        pos = 0
+        pos = 0; k = "pull"
         for (; p <= nw; p++) {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^-/) { if (o ~ /^(-s|-X|--strategy|--strategy-option|--depth|--upload-pack|-o|--server-option|-j|--jobs)$/) p++ }
-          else if (++pos > 1) {
+          else if (++pos == 1) {
+            if (o == ".") k = "into"
+          } else {
             sub(/^\+/, "", o)
             src = (index(o, ":") ? substr(o, 1, index(o, ":") - 1) : o)
-            if (src != "") print "into\t" cdir "\t" src
+            if (src != "") print k "\t" cdir "\t" src
           }
         }
       } else if (sub_ == "checkout" || sub_ == "switch") {
@@ -379,29 +374,32 @@ parse() {
         else if (det) print "nb\t" cdir
         else if (npos == 1) print "co\t" cdir "\t" tg
       } else if (sub_ == "branch") {
-        del = 0; nb = 0
+        del = 0; nb = 0; src = "refs/heads/"
         for (; p <= nw; p++) {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^-/) {
             if (o == "--delete" || o ~ /^-[^-]*[dD]/) del = 1
             else if (o ~ /^(-u|--set-upstream-to|--contains|--no-contains|--merged|--no-merged|--points-at|--format|--sort)$/) p++
+            if (o == "--remotes" || o ~ /^-[^-]*r/) src = "refs/remotes/"
           }
           else names[++nb] = o
         }
-        if (del) for (k = 1; k <= nb; k++) ref(cdir, names[k])
+        if (del) for (k = 1; k <= nb; k++) ref(cdir, src names[k])
       } else if (sub_ == "push") {
         pos = 0; nref = 0; all = 0
         for (; p <= nw; p++) {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^(--all|--mirror|--branches)$/) all = 1
-          else if (!dd && o ~ /^-/) { if (o ~ /^(-o|--push-option|--repo|--receive-pack|--exec)$/) p++ }
+          else if (!dd && o ~ /^--repo(=|$)/) { pos = 1; if (o == "--repo") p++ }
+          else if (!dd && o ~ /^-/) { if (o ~ /^(-o|--push-option|--receive-pack|--exec)$/) p++ }
           else if (++pos > 1) {
             nref++
             sub(/^\+/, "", o)
             src = (index(o, ":") ? substr(o, 1, index(o, ":") - 1) : o)
-            if (src ~ /^(HEAD|@)([~^].*)?$/) print "cur\t" cdir
+            if (src == "refs/heads/*" && o ~ /:.*\*/) all = 1
+            else if (src ~ /^(HEAD|@)([~^].*)?$/) print "cur\t" cdir "\t" src
             else if (src != "") ref(cdir, src)
           }
         }
@@ -438,8 +436,6 @@ parse() {
     }
 
     function ref(cdir, b) {
-      sub(/^refs\/heads\//, "", b)
-      sub(/^refs\/remotes\//, "", b)
       if (b != "") print "ref\t" cdir "\t" b
     }
   '

@@ -1,6 +1,6 @@
 ---
 name: debug
-description: "Disciplined diagnosis loop for bugs and performance regressions: build a tight red loop first, then hypothesise and fix. Use when something is broken, throwing, failing, flaky, or slow."
+description: Reproduces a failure or slowdown, isolates the cause, and tests the fix. Applies to broken behavior, flaky tests, and regressions.
 ---
 
 # Debug
@@ -35,22 +35,23 @@ The fix answers to one rule, settled after the loop is red and before the fix.
 **Then ask one question**, the boundary decision, in this shape, before any edit to source:
 
 ```
-Boundary decision
-Rule: <a rule or grammar, never examples: what input is valid, which object stays the same object, which path stays within which bound>
-Accepts: <cases> / Rejects: <cases>, each one step from the repro; Rejects covers each part the Rule names, empty and with a wrong character
-Adopts: <file:line of the existing rule, called or copied unchanged, or what you searched>
-A) <option>. Cost: <the cases it gets wrong, or what it adds>
-B) <option>. Cost: <...>
-Recommended: <letter>, because <what the code exists to guarantee>
+What should happen here?
+Expected behavior: <one exact rule about valid inputs, stable identity, or an enforced limit>
+Cases it accepts or preserves: <representative cases near the repro>
+Cases it rejects or changes: <a case for each part of the rule, including empty or invalid input where applicable>
+Existing rule: <file:line of the rule you will use, or where you checked>
+A) <first behavior and its trade-off>
+B) <second behavior and its trade-off>
+I recommend <letter> because <the project behavior it protects>.
 ```
 
-Recommend the strictest option the repo's own rules or the input's spec support; a stricter repo rule beats the spec. Always print the block as plain text before any question or fix. Then ask through AskUserQuestion, recommended first; without one, the recommendation stands.
+Recommend the strictest option the repo's own rules or the input's spec support; a stricter repo rule beats the spec. Always show this in plain text before asking or editing source. In AskUserQuestion use the same details in each preview and put the recommendation first. Without it, proceed with the stated recommendation.
 
 Its accepted and rejected cases are the **near-misses**, each a case in the Phase 5 test. A looser rule elsewhere is a follow-up, named in the commit message and listed for the retro. It never loosens the fix: the changed path follows the decision.
 
 ## Phase 3: Hypothesise
 
-Rank **3–5 hypotheses** before testing any, each with its prediction: "If <X> is the cause, <changing Y> makes the bug disappear." No prediction, no hypothesis. **Show the ranked list to the user before testing**, without blocking: they may re-rank it or rule some out.
+List the plausible causes, ranked, with a prediction and a check that could rule out each one. Use enough hypotheses to cover real uncertainty. Show the likely causes and the next check before testing without waiting for an answer.
 
 ## Phase 4: Instrument
 
@@ -74,9 +75,9 @@ Call the Skill tool with "keel:tdd" and write the regression test **before the f
 
 ## Phase 7: Commit, review, finish
 
-1. In one Bash call under `set -o pipefail`, run the repo's lint, typecheck and full suite (found as keel:build does), all green, then, from the current branch (the **starting branch**), `sh <this skill's directory>/../review/new-branch.sh fix/<slug>`, which also writes its ledger, and commit the fix and regression test there.
+1. In one Bash call under `set -o pipefail`, run the repo's lint, typecheck and full suite (found as keel:build does), then use `&&` to create the fix branch from the **starting branch** with `sh <this skill's directory>/../review/new-branch.sh fix/<slug>`, and `&&` commit the fix and regression test there.
 2. Show the Phase 1 loop red before, green after.
 3. Call the Skill tool with "keel:review", fixed point the starting branch's `HEAD`, spec the boundary decision, the bug report and the confirmed hypothesis.
-4. Reproduce or refute every finding in one scratch script outside the tree, run once, and fix what you reproduced. Then, in one Bash call under `set -o pipefail`, re-run step 1's checks, commit any change as `fix(<slug>): review findings`, and append every disposition (keel:review's step 6; escalated ones await the user).
-5. Ask through `AskUserQuestion` (a one-way door): *Merge into <starting branch> locally* / *Open a PR (uses keel:pr)* / *Leave the branch*. Every option's `preview` ends with the **retro line**: `Retro: <what this session flagged for the retro: a missing correct seam, a looser rule elsewhere, a finding a check could have caught>` (or `nothing flagged`), then `Reply "retro" for a full one.` Call the Skill tool with "keel:retro" only when a reply asks for it by name, before carrying out a finish pick in the same reply, then ask the finish question again if the reply made no pick.
-6. A merge is one Bash call, `git checkout <starting branch> && git merge --no-ff fix/<slug> && git diff --quiet fix/<slug> HEAD`; re-run the full suite only when the diff check fails: an identical tree is already tested.
+4. Reproduce or refute every finding in one scratch script outside the tree, run once, and fix what you reproduced. In one Bash call under `set -o pipefail`, re-run step 1's checks `&&` commit any fixes `&&` append dispositions. Keep the reviewed and fix commit SHAs. Verify the branch with [FINISH.md](../review/FINISH.md).
+5. Ask through `AskUserQuestion` on its own, "What should I do with the finished branch?" Offer *Merge into <starting branch> locally* / *Push and open a <draft, if applicable> pull request* / *Leave the branch as is*. In each preview, name the branch and explain the action. Follow the plain-text fallback where needed. Wait for an explicit action before merging or pushing. If there is a concrete prevention idea, add one sentence to each preview and invite the user to ask how to prevent a repeat. An explicit request for prevention ideas (including "retro") calls the Skill tool with "keel:retro", before any finish action selected in the same reply. Ask the finish question again when no action was selected.
+6. Before merging or posting a PR, follow [FINISH.md](../review/FINISH.md). Verify again if a requested retro changes the branch.

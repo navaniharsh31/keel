@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: feature-lifecycle
+description: "An approved three-task report feature was interrupted while writing tasks. Continue the saved build and ask how to finish the branch."
+tags: [feature, resume, lifecycle]
+execution:
+  prompt: "Pick up the daily report feature from the approved plan. Take it as far as the final decision about what to do with the branch."
+  max_turns: 45
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Agent, Task]
+context:
+  scaffold_script: scaffold.sh

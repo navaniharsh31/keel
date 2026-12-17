@@ -1,0 +1,1 @@
+{"type":"text","text":"I recommend rejecting invalid percentages. I will update the parser."}

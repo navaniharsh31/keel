@@ -5,18 +5,66 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 python3 - "$root" <<'PY'
-import glob, os, re, sys, yaml
-root = sys.argv[1]; fail = passed = 0
-for fx in sorted(glob.glob(f"{root}/evals/*/fixtures/*.txt")):
-    case = os.path.dirname(os.path.dirname(fx)); name = os.path.basename(fx)
-    grader, want = name.split(".")[0], name.split(".")[1]
-    head = open(f"{case}/graders/{grader}.md").read().split("---")[1]
-    g = yaml.safe_load(head)
-    flags = re.M if "m" in g.get("flags", "") else 0
-    n = len(re.findall(g["pattern"], open(fx).read(), flags))
-    m = str(g.get("match", "contains"))
-    ok = n == int(m.split(":")[1]) if m.startswith("count:") else (n > 0) == (m == "contains")
-    if ok == (want == "pass"): passed += 1; print(f"ok   {os.path.basename(case)}/{name}")
-    else: fail += 1; print(f"FAIL {os.path.basename(case)}/{name}: grader says {'pass' if ok else 'fail'}")
-print(f"{passed} passed, {fail} failed"); sys.exit(1 if fail else 0)
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+root = Path(sys.argv[1]) / "evals"
+fixtures = set(root.glob("*/fixtures/*.txt"))
+flag_values = {"i": re.I, "m": re.M, "s": re.S}
+passed = failed = regex_count = paired = 0
+missing = []
+
+for path in sorted(root.glob("*/graders/*.md")):
+    grader = yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1])
+    if grader["type"] != "regex":
+        continue
+
+    regex_count += 1
+    case = path.parent.parent
+    name = f"{case.name}/{path.stem}"
+    flags = 0
+    for flag in grader.get("flags", ""):
+        if flag not in flag_values:
+            sys.exit(f"FAIL {name}: unsupported regex flag {flag!r}")
+        flags |= flag_values[flag]
+    pattern = re.compile(grader["pattern"], flags)
+    match = grader.get("match", "contains")
+    if match not in {"contains", "not_contains"} and not re.fullmatch(r"count:\d+", match):
+        sys.exit(f"FAIL {name}: unsupported match mode {match!r}")
+    absent = []
+    for outcome in ("pass", "fail"):
+        examples = sorted((case / "fixtures").glob(f"{path.stem}.{outcome}*.txt"))
+        if not examples:
+            absent.append(outcome)
+        for fixture in examples:
+            fixtures.remove(fixture)
+            count = sum(1 for _ in pattern.finditer(fixture.read_text(encoding="utf-8")))
+            if match.startswith("count:"):
+                accepted = count == int(match.split(":")[1])
+            else:
+                accepted = (count > 0) == (match == "contains")
+            label = f"{case.name}/{fixture.name}"
+            if accepted == (outcome == "pass"):
+                print(f"ok   {label}")
+                passed += 1
+            else:
+                observed = "pass" if accepted else "fail"
+                print(f"FAIL {label}: grader says {observed}")
+                failed += 1
+    if absent:
+        missing.append(f"{name} (missing {' and '.join(absent)} fixture)")
+    else:
+        paired += 1
+
+for fixture in sorted(fixtures):
+    print(f"FAIL {fixture.relative_to(root)}: no matching regex grader")
+    failed += 1
+print(f"Regex fixture coverage: {paired}/{regex_count} graders have both pass and fail examples")
+for item in missing:
+    print(f"uncovered {item}")
+print(f"{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)
 PY

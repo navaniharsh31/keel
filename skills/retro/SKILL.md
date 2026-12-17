@@ -1,9 +1,9 @@
 ---
 name: retro
-description: Retrospective that improves the agent's environment (checks, standards, navigation), not the code. Use when a build finishes, a session went sideways, or the user asks for a retro.
+description: Suggests project checks, rules, or documentation that could prevent a repeat. Applies only suggestions the user selects.
 ---
 
-A **retrospective** improves the coding agent's **environment** (the checks, standards and pointers around the code) so future runs go better. The code itself is out of its reach.
+A **retrospective** improves the coding agent's **environment** (the checks, standards and pointers around the code) so future runs go better. A request like "How can we prevent this next time?" authorizes suggestions. Apply changes only after the user selects specific suggestions in response to the list.
 
 ## Steps
 

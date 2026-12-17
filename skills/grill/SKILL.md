@@ -1,9 +1,9 @@
 ---
 name: grill
-description: Grill the user relentlessly about a plan, feature, or design until you reach shared understanding. Use when starting any non-trivial change, when the user says grill/stress-test/think through, or for plans and writing with no repo.
+description: Clarifies requirements and trade-offs before a change or when someone asks to think through a plan. Finds answers in the code or an approved plan before asking.
 ---
 
-Interview the user relentlessly until you reach a shared understanding, mapped as a **design tree**: every decision branches into the decisions that hang off it.
+Ask about choices that affect the result. Track each decision and the choices that depend on it in a **design tree**.
 
 ## Start
 
@@ -35,15 +35,15 @@ Finding _facts_ is your job, never the user's: dispatch a sub-agent for any fact
 
 ## G1: aligned?
 
-The lane picked at the start is a first guess; the tree shows the real size. When the frontier is empty, write the **G1 summary**: what was decided, in 10 numbered lines or fewer. It is the user's last look before building, and the spec in inline mode. Ask through `AskUserQuestion` on its own, "Aligned? Next step:", with the summary as every option's `preview`:
+The lane picked at the start is a first guess; the tree shows the real size. When the frontier is empty, write the **G1 summary**: what was decided, in 10 numbered lines or fewer. For a small Change, include one observable outcome and how you will check it. Ask through `AskUserQuestion` on its own, "Does this scope match what you want?", with the summary as every option's `preview`:
 
-- **Spec + tickets**: call the Skill tool with "keel:spec".
-- **Build now (single slice)**: call the Skill tool with "keel:build", in inline mode with the G1 summary as its spec.
-- **Not yet, keep grilling**: add what the user says is open to the frontier and run the next round.
+- **Write a plan first**: call the Skill tool with "keel:spec".
+- **Build now**: call the Skill tool with "keel:build", in inline mode with the G1 summary as its spec.
+- **Change the scope**: add what the user says is open to the frontier and run the next round.
 
-Put the recommended option first with "(Recommended)": *Build now* when the tree is one slice that fits one session, *Spec + tickets* when it is several.
+Put the recommended option first with "(Recommended)": *Build now* when the tree is one slice that fits one session, *Write a plan first* when it is several.
 
-In the no-repo lane, G1 asks only "Aligned?" (*Yes* / *Not yet, keep grilling*). On yes, the session ends with the summary.
+In the no-repo lane, G1 asks only "Does this summary match what you want?" (*Yes* / *Change the scope*). On yes, the session ends with the summary.
 
 ## Done
 

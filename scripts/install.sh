@@ -1,13 +1,13 @@
 #!/bin/sh
-# Install keel for harnesses without plugin namespaces (OpenCode, and any .agents/skills reader).
+# Install keel adapters for OpenCode, .agents/skills readers, and legacy Codex.
 #
 #   scripts/install.sh opencode <base>   base: ~/.config/opencode (global) or <repo>/.opencode
 #   scripts/install.sh agents <dir>      dir: a skills directory such as ~/.agents/skills
-#   scripts/install.sh codex <dir>       dir: ~/.codex (global) or <repo>/.codex; writes the router hook
+#   scripts/install.sh codex <dir>       dir: ~/.codex or <repo>/.codex; legacy router fallback
 #
 # Skills are copied as keel-<name>, with every "keel:<name>" reference rewritten to "keel-<name>"
 # and every "../<name>/" path to "../keel-<name>/".
-# Codex gets its skills from the plugin (codex plugin add keel@keel); this only adds the hook.
+# Install the Codex plugin for skills and bundled hooks. Use the fallback on versions without bundled hooks.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -39,10 +39,8 @@ copy_router() {
   dest=$1
   mkdir -p "$dest/hooks"
   rename < "$root/hooks/flow.md" > "$dest/hooks/flow.md"
-  cp -p "$root/hooks/session-start.sh" "$dest/hooks/session-start.sh"
-  # The in-flight line names the resume skill; spell it the installed way.
-  sed -i.bak 's/next=keel:build/next=keel-build/; s/next=keel:tickets/next=keel-tickets/' "$dest/hooks/session-start.sh"
-  rm -f "$dest/hooks/session-start.sh.bak"
+  cp -p "$root/skills/build/ticket-state.sh" "$dest/hooks/"
+  sed 's/skill_prefix=keel:/skill_prefix=keel-/' "$root/hooks/session-start.sh" > "$dest/hooks/session-start.sh"
 }
 
 case "$mode" in
@@ -62,17 +60,20 @@ case "$mode" in
     sed "s#<flow.md>#$target/keel-router/hooks/flow.md#" "$root/adapters/AGENTS-snippet.md"
     ;;
   codex)
-    hook="$root/hooks/session-start.sh"
+    # Quote the executable for the shell, then escape that command as a JSON string.
+    hook=$(printf '%s' "$root/hooks/session-start.sh" | sed "s/'/'\\\\''/g")
+    hook=$(printf "'%s'" "$hook" | sed 's/\\/\\\\/g; s/"/\\"/g')
     entry=$(printf '{\n  "hooks": {\n    "SessionStart": [\n      {\n        "matcher": "startup|resume|clear|compact",\n        "hooks": [{ "type": "command", "command": "%s" }]\n      }\n    ]\n  }\n}\n' "$hook")
+    echo "Use this legacy router only on Codex versions without bundled hooks."
     if [ -e "$target/hooks.json" ]; then
       echo "$target/hooks.json already exists; merge this SessionStart entry into it:"
       echo
-      echo "$entry"
+      printf '%s\n' "$entry"
       exit 1
     fi
     mkdir -p "$target"
-    echo "$entry" > "$target/hooks.json"
-    echo "keel router hook written to $target/hooks.json. Run /hooks in Codex once to trust it."
+    printf '%s\n' "$entry" > "$target/hooks.json"
+    echo "Keel legacy router hook written to $target/hooks.json. Run /hooks in Codex to review and trust it."
     ;;
   *) usage ;;
 esac

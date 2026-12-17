@@ -4,6 +4,14 @@ All notable changes to keel are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Use plain language for planning, resuming work, and deciding what to do with a tested branch. Recover interrupted tasks without discarding other work, and check that review evidence still matches the tree being shipped.
+
+### Fixed
+
+- Check the branch itself on deletion when a tag shares its name, and require a separate fetch before integrating a verified branch from a remote. Startup checks that approved ticket numbers start at one and that completed ticket commits reached the integration branch.
+
 ## [0.1.1] - 2026-10-21
 
 ### Changed

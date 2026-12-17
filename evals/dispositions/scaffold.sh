@@ -80,7 +80,8 @@ ledger="$(git rev-parse --git-common-dir)/keel/feat/cart-total"
 mkdir -p "$(dirname "$ledger")"
 cat > "$ledger" <<LEDGER
 created $(git rev-parse --short main)
-review $(git rev-parse --short HEAD): Standards 1 finding (worst: S1 duplicated cents rounding); Spec 2 findings (worst: P1 a negative quantity is accepted); 1 residual risk
+verification required
+review $(git rev-parse --short HEAD) 3: Standards 1 finding (worst: S1 duplicated cents rounding); Spec 2 findings (worst: P1 a negative quantity is accepted); 1 residual risk
 finding S1: cents rounding duplicated from src/coupon.ts and src/refund.ts
 finding P1: a quantity below 1 is accepted instead of throwing a RangeError
 finding P2: an empty cart throws a TypeError instead of totalling 0

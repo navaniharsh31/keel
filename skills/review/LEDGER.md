@@ -1,15 +1,18 @@
 # Ledger
 
-One file per branch keel creates (`feat/<slug>` or `fix/<slug>`), outside the tree, never committed, shared by every worktree: `"$(git rev-parse --git-common-dir)/keel/<branch>"`. A ledger is made only by `sh <this directory>/new-branch.sh <branch> [<start-point>]`, which creates and switches to the branch and writes its `created` line, refusing an existing branch.
+A branch ledger lives outside the working tree at `"$(git rev-parse --path-format=absolute --git-common-dir)/keel/<branch>"`. Every linked worktree shares it. Append records in this order:
 
-Append lines, never rewrite them. The merge guard (`hooks/merge-guard.sh`) parses exactly these forms after the last `created` line:
+- `created <start-commit-sha>` and `verification required`: written by [new-branch.sh](new-branch.sh) when it creates a branch. A reused branch name begins a fresh section and preserves the previous records.
+- `review <reviewed-commit-sha> <total-findings>: <axis summary>` and `finding <id>: <title>` for each finding, all in one append. Use the commit inspected by the reviewers and the total number of finding records in that review. Write the summary with labeled axis counts, such as `Standards 1 finding; Spec 0 findings`. IDs are `S<n>` (Standards), `P<n>` (Spec), or `C<n>` (requested code review), where `n` is a positive integer. Continue numbering across reviews. Residual risks have no ID.
+- `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`, after the finding. The latest disposition for each ID wins. A fixed or refuted disposition closes the finding. An escalated disposition keeps it open.
+- `waived: "<the user's words>"`: use only when the user explicitly waives review. Keep the words on one line and escape embedded quotation marks and backslashes with a backslash. All required checks still apply.
+- `verified <full-tree-sha>`: append after required checks succeed and the review and dispositions are recorded, or after a valid waiver. Use the Git tree that passed checks at the branch tip. Expected review fixes, records and retro changes belong in that checked tree. Use the checked finish procedure in [FINISH.md](FINISH.md).
 
-- `created <short sha>`: written by new-branch.sh, again on a reused name.
-- `review <short sha>: <summary line>` and `finding <id>: <title>` (one per finding): by keel:review. Ids are `S<n>` (Standards), `P<n>` (Spec), `C<n>` (a code review the user asked for), unique in the file: a second review continues the numbering. Residual risks get no line.
-- `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, `<id> escalated: <the question put to the user>`: one disposition per finding, after its `finding` line. The latest line for an id wins. Only fixed or refuted closes a finding; an escalated one stays open.
-- `waived: "<the user's words>"`: only when the user explicitly tells you to skip review.
+The merge guard checks the last creation section. For a ledger that requires verification, the guard checks that the reviewed commit and any fix commits cited by SHA are in the shipped ref's history, that its tree matches the latest verification, and that review is complete or explicitly waived. A new review, finding, disposition or waiver requires a new verification record. A later content change also requires new evidence. Use recognizable local Git and GitHub CLI commands and name the PR head when known. A PR number or URL alone lets the guard check the current branch, and resolving its actual remote head requires information outside the local command.
 
-Until a `review` line exists and every finding is closed, or a `waived:` line exists, the guard refuses merging, pulling, deleting, pushing or opening a PR for the branch. A "finding" line in any other form also blocks.
+To integrate a branch with a verified tree from a remote, run `git fetch <remote>` first. In a separate command, run `git merge <remote>/<branch>` so the guard can check the fetched tree. A pull can fetch a new tree even when the current remote-tracking ref matches the verification.
+
+An existing ledger without `verification required` can still use the original `review <short sha>: <summary with finding counts>` records and complete dispositions for that review. To upgrade it, append `verification required` once after its existing creation record, then record fresh review and verification. Review and waiver evidence from before the upgrade remains in the file as history.
 
 The fixed and escalated rules are in [SKILL.md](SKILL.md) step 6. Refuting:
 
