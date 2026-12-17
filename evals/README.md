@@ -104,9 +104,9 @@ Recording the six histories cost $0.08 and the red checks $0.10. With every prob
 
 The with/without baseline (from the 2026-10-08 run) for `resume-in-flight` (1 run each): with keel 1.00, without 0.50 (the judge FAILs the no-plugin arm for not offering a resume).
 
-## Tier 2 smoke tests (manual)
+## Tier 2 smoke tests
 
-Codex and OpenCode have no eval runner, so they get a manual smoke checklist; results are recorded below with the harness version and date.
+These checks exercise installation and session integration. The results below name the harness versions and test conditions.
 
 ### OpenCode: pass (2026-10-07, 1.18.30 and 2.0.20, model `opencode/big-pickle`)
 
@@ -120,9 +120,15 @@ Installed with `scripts/install.sh opencode <repo>/.opencode` into a clone of th
 
 Unrelated environment notes: the default `openai/*` models returned "model service temporarily unavailable" (the same account failure as Codex), and `google/gemini-2.5-pro` rejected one of OpenCode's own tool schemas, so the free `opencode/big-pickle` model was used.
 
-### Codex: pending (0.142.3)
+The local compatibility check on 2026-12-17 used OpenCode 2.2.6. Both adapter callbacks appended the installed router once in a Node fixture. The current check exercised the callbacks with scripted input and used no model.
 
-- [x] `codex plugin marketplace add` + `codex plugin add keel@keel` installs all 12 skills.
-- [x] `scripts/install.sh codex <repo>/.codex` writes the router hook.
-- [ ] A new session states a lane, a keel skill fires, a gate asks: not run yet. Every `codex exec` on the test machine failed on authentication ("Your access token could not be refreshed"). Results from anyone with working Codex auth are welcome.
+### Codex native install verified on 2026-12-17
+
+Run `python3 scripts/test-codex-install.py` with Codex on `PATH` and loopback networking available. The test creates an isolated Codex home, installs Keel from a local marketplace copy, and sends scripted Responses API events from `127.0.0.1`.
+
+- Codex CLI 0.177.4 loaded the bundled router once on startup. The request included the `keel:grill` skill body from the installed plugin cache, and the resumed turn received the reply to the plain-text choice.
+- The plugin's command guard rejected a shell tool call attempting to merge an unreviewed branch. The disposable Git repository's commit and tree IDs stayed the same.
+- CLI 0.142.3 previously installed all 12 skills and loaded the router through the separate installer. Its model session stopped when the authentication token could not be refreshed.
+
+The 0.177.4 run exercised Codex with a scripted model and a plain-text choice. Automatic routing and interactive structured questions require live-session coverage. The external model probe was blocked by the approval review. Claude Code 2.1.337 passed strict validation and its fresh model session reported `no_credential`.
 
