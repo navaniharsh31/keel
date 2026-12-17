@@ -30,7 +30,11 @@ main() {
       ref) check "$gdir" "$(branch_of "$gdir" "$b")" "$b" ;;
       into)
         t=$(branch_of "$gdir" "$b")
-        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t"
+        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t" "$b"
+        ;;
+      pull)
+        t=${b#refs/heads/}
+        [ "$t" = "$(current "$gdir")" ] || check "$gdir" "$t" "refs/heads/$t" "$kind"
         ;;
       cur)
         t=$(current "$gdir")
@@ -129,7 +133,7 @@ check_all() {
   IFS=$ca_ifs
 }
 
-# check <dir> <branch> [<ref>]: adds what the ledger is missing to $missing.
+# check <dir> <branch> [<ref> [<operation>]]: adds what the ledger is missing.
 check() {
   case "$2" in ''|/*|-*|*..*) return 0 ;; esac
   common=$(git -C "$1" rev-parse --git-common-dir 2>/dev/null) || return 0
@@ -139,12 +143,18 @@ check() {
   [ -f "$ledger" ] || return 0
   ref=${3:-refs/heads/$2}
   case "$ref" in -|'@{-'*) ref="refs/heads/$2" ;; esac
-  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2|$ref"
+  key=$(CDPATH= cd -- "$common" 2>/dev/null && pwd -P)"|$2|$ref|${4:-}"
   case "$seen" in *"<$key>"*) return 0 ;; esac
   seen="$seen<$key>"
   what=$(ledger_state "$ledger") || what="an unreadable ledger"
   case "$what" in
-    "verify "*) what=$(verify_tree "$1" "$ref" "${what#verify }") ;;
+    "verify "*)
+      if [ "${4:-}" = pull ]; then
+        what="a tree that can change during pull. Fetch separately, then merge the named remote-tracking ref in a new command"
+      else
+        what=$(verify_tree "$1" "$ref" "${what#verify }")
+      fi
+      ;;
   esac
   [ -n "$what" ] || return 0
   [ -n "$missing" ] && missing="$missing; "
@@ -154,7 +164,8 @@ check() {
 # Reads the hook JSON on stdin and prints one record per directory change or branch:
 #   cd<TAB><dir>              the command (or the hook's cwd) moves to <dir>
 #   ref<TAB><git -C><TAB><b>  a git merge, branch delete, push or gh pr names branch <b>
-#   into<TAB><git -C><TAB><b> a git pull lands <b> (unless <b> is the current branch)
+#   into<TAB><git -C><TAB><b> a git pull from the current repository lands <b>
+#   pull<TAB><git -C><TAB><b> a git pull fetches <b> from another source
 #   cur<TAB><git -C>          a push or gh pr of the current branch
 #   all<TAB><git -C>          git push --all/--mirror: every local branch
 #   co<TAB><git -C><TAB><b>   git checkout/switch <b> (a branch, a commit or a path)
@@ -333,15 +344,17 @@ parse() {
           else ref(cdir, o)
         }
       } else if (sub_ == "pull") {
-        pos = 0
+        pos = 0; k = "pull"
         for (; p <= nw; p++) {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^-/) { if (o ~ /^(-s|-X|--strategy|--strategy-option|--depth|--upload-pack|-o|--server-option|-j|--jobs)$/) p++ }
-          else if (++pos > 1) {
+          else if (++pos == 1) {
+            if (o == ".") k = "into"
+          } else {
             sub(/^\+/, "", o)
             src = (index(o, ":") ? substr(o, 1, index(o, ":") - 1) : o)
-            if (src != "") print "into\t" cdir "\t" src
+            if (src != "") print k "\t" cdir "\t" src
           }
         }
       } else if (sub_ == "checkout" || sub_ == "switch") {
@@ -361,17 +374,18 @@ parse() {
         else if (det) print "nb\t" cdir
         else if (npos == 1) print "co\t" cdir "\t" tg
       } else if (sub_ == "branch") {
-        del = 0; nb = 0
+        del = 0; nb = 0; src = "refs/heads/"
         for (; p <= nw; p++) {
           o = words[p]
           if (!dd && o == "--") dd = 1
           else if (!dd && o ~ /^-/) {
             if (o == "--delete" || o ~ /^-[^-]*[dD]/) del = 1
             else if (o ~ /^(-u|--set-upstream-to|--contains|--no-contains|--merged|--no-merged|--points-at|--format|--sort)$/) p++
+            if (o == "--remotes" || o ~ /^-[^-]*r/) src = "refs/remotes/"
           }
           else names[++nb] = o
         }
-        if (del) for (k = 1; k <= nb; k++) ref(cdir, names[k])
+        if (del) for (k = 1; k <= nb; k++) ref(cdir, src names[k])
       } else if (sub_ == "push") {
         pos = 0; nref = 0; all = 0
         for (; p <= nw; p++) {

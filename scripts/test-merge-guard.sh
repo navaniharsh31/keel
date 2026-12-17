@@ -135,6 +135,11 @@ expect "upgrading a legacy ledger requires fresh review" "$repo" "git merge feat
 expect "git branch -d is denied" "$repo" "git branch -d feat/new" deny "feat/new has no review"
 expect "git branch -D is denied" "$repo" "git branch -D feat/open" deny "S2, P1"
 expect "git branch --delete is denied" "$repo" "git branch --delete --force feat/new" deny "feat/new"
+git -C "$repo" tag feat/verified "$reviewed"
+expect "branch deletion checks the verified branch when a tag shares its name" "$repo" "git branch -d feat/verified" allow
+expect "a local pull checks a tag that shadows a branch name" "$repo" "git pull . feat/verified" deny "verified tree is stale"
+expect "a qualified local pull checks the branch even when a tag shares its name" "$repo" "git pull . refs/heads/feat/verified" allow
+git -C "$repo" tag -d feat/verified >/dev/null
 expect "deleting a no-ledger branch passes" "$repo" "git branch -D feat/none" allow
 expect "git branch without delete passes" "$repo" "git branch -m feat/new feat/renamed" allow
 expect "git push remote branch is denied" "$repo" "git push -u origin feat/new" deny "feat/new has no review"
@@ -178,7 +183,14 @@ expect "env before git is skipped" "$repo" "env GIT_TRACE=0 git merge feat/new" 
 expect "command before git is skipped" "$repo" "command git push origin feat/new" deny "feat/new"
 expect "time before git is skipped" "$repo" "time -p git merge feat/new" deny "feat/new"
 expect "git pull . x merges x" "$repo" "git pull . feat/new" deny "feat/new has no review"
+expect "a local pull can use the verified source tree" "$repo" "git pull . feat/verified" allow
 expect "git pull remote x merges x" "$repo" "git pull --no-rebase origin feat/new" deny "feat/new has no review"
+git -C "$repo" update-ref refs/remotes/origin/feat/verified "$reviewed"
+expect "a verified local head cannot clear a pull from a changed remote source" "$repo" "git pull --ff-only origin feat/verified" deny "Fetch separately"
+git -C "$repo" update-ref refs/remotes/origin/feat/verified "$fix"
+expect "a matching remote-tracking tree still requires a separate fetch" "$repo" "git pull --ff-only origin refs/heads/feat/verified" deny "Fetch separately"
+expect "a named remote-tracking ref can be merged after its tree is known" "$repo" "git merge origin/feat/verified" allow
+expect "a legacy reviewed branch can still be pulled by name" "$repo" "git pull origin feat/done" allow
 expect "git pull of main passes" "$repo" "git pull origin main" allow
 expect "gh pr create checks the current branch" "$wt" "gh pr create --fill" deny "feat/wt has no review"
 expect "gh pr create --head checks that branch" "$repo" "gh pr create --head feat/new --title t" deny "feat/new has no review"

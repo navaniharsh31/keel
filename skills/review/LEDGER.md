@@ -10,6 +10,8 @@ A branch ledger lives outside the working tree at `"$(git rev-parse --path-forma
 
 The merge guard checks the last creation section. For a ledger that requires verification, the guard checks that the reviewed commit and any fix commits cited by SHA are in the shipped ref's history, that its tree matches the latest verification, and that review is complete or explicitly waived. A new review, finding, disposition or waiver requires a new verification record. A later content change also requires new evidence. Use recognizable local Git and GitHub CLI commands and name the PR head when known. A PR number or URL alone lets the guard check the current branch, and resolving its actual remote head requires information outside the local command.
 
+To integrate a branch with a verified tree from a remote, run `git fetch <remote>` first. In a separate command, run `git merge <remote>/<branch>` so the guard can check the fetched tree. A pull can fetch a new tree even when the current remote-tracking ref matches the verification.
+
 An existing ledger without `verification required` can still use the original `review <short sha>: <summary with finding counts>` records and complete dispositions for that review. To upgrade it, append `verification required` once after its existing creation record, then record fresh review and verification. Review and waiver evidence from before the upgrade remains in the file as history.
 
 The fixed and escalated rules are in [SKILL.md](SKILL.md) step 6. Refuting:
