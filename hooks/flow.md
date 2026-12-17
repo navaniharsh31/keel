@@ -1,36 +1,35 @@
 # keel
 
-This session runs keel. Before any tool call, open your reply to each new request with one line: "Lane: <name>".
+Choose how much process the request needs. Use project language with the user. Keep lanes, gate IDs and skill calls internal.
 
-## Lanes
-- **Trivial**: a question, explanation, one-line fix, or config tweak. Just do it.
-- **Bug**: something broken, throwing, failing, flaky, or slow. Call the Skill tool with "keel:debug"; it ends in keel:review.
-- **Change**: one clear, single-session slice. Call the Skill tool with "keel:grill"; G1 routes to keel:build inline.
-- **Feature**: several slices, or an unclear shape. Follow the main flow.
-- **No repo**: a plan, writing, or a decision, outside any git repo. Call the Skill tool with "keel:grill"; it runs stateless.
+- **Trivial**: answer a question, explain code, or make a quick mechanical edit. Respect read-only requests. If inspection reveals changed behavior, stop before editing source and follow Bug, Change or Feature as appropriate.
+- **Bug**: reproduce and fix broken behavior. Call the Skill tool with "keel:debug".
+- **Change**: one clear change. Call the Skill tool with "keel:grill"; G1 can send it straight to keel:build.
+- **Feature**: several changes or an unclear design. Follow the main flow below.
+- **No repo**: planning, writing or deciding outside a repo. Call the Skill tool with "keel:grill"; write nothing.
+
+For an explicit review, call the Skill tool with "keel:review" and report the findings. For a continuation, read the saved state and load the skill for the next unfinished step. For a handoff, call the Skill tool with "keel:handoff". For prevention ideas, call the Skill tool with "keel:retro" and apply only a named choice.
 
 ## Main flow
-Keep steps 1–3 in one context window.
-1. **keel:grill**: rounds over the design tree; keel:domain keeps GLOSSARY.md and ADRs current. Ends at **G1**.
-2. **keel:spec**: synthesis, no re-interview. **G2** seams, then **G3** spec.
-3. **keel:tickets**: tracer-bullet slices with blocking edges. **G4**.
-4. **keel:build**: autonomous; per-ticket subagents drive keel:tdd, then review, fixes, commits.
-5. **keel:retro**: before the session ends, fix the environment, not the code.
+Keep steps 1–3 in one session.
+1. **keel:grill** with keel:domain: agree on the scope (G1).
+2. **keel:spec**: confirm the tests (G2) and the plan (G3).
+3. **keel:tickets**: approve the tasks and choose where to build (G4).
+4. **keel:build**: implement, test and review.
+5. **keel:retro**: offer improvements to project checks or guidance.
 
-## Stops
-Planned stops: G1–G4, debug's boundary decision, build's finish question, and retro's pick. Ask each through AskUserQuestion, the only tool call in its message, and act only on its answer. Put what the user decides on (summary, seam sketch, ticket list) in full in every option's `preview`; text beside the call goes unseen. Between them, keep moving. The only unplanned stops: a decision the spec doesn't settle, a one-way door (push, merge to main, delete, migrate real data), a suite you can't turn green, or a dirty tree at build start.
+## Decisions
+Use AskUserQuestion alone for G1–G4, debug's expected-behavior decision, the build or fix finish and retro's picks. Put the full material in every option's `preview`. Otherwise stop only for an unsettled decision, an irreversible action, persistent test failures or unexpected changes at build start.
 
-Without AskUserQuestion, print the options as a numbered list, recommended first, and end your turn; the boundary decision goes on with its recommendation. A reply taking the recommendation answers G1–G4; a one-way door goes ahead only on a reply naming it.
+Without a question tool, show the material above numbered choices, recommendation first, and wait. Debug can proceed with its stated recommendation. At G1–G4 a reply accepting the recommendation counts. Irreversible actions require a reply naming the action.
 
 ## Always
-- Read GLOSSARY.md and relevant ADRs; speak the glossary's terms.
-- Facts are yours to find (dispatch subagents); decisions are the user's.
-- Call the Skill tool with "keel:pr" whenever you write a PR body.
-- After compaction or resume, rebuild state from disk first: spec and ticket `Status:` lines, `git log`, `git status`.
-- Follow any context note. Without the hook, offer keel:handoff past ~100k tokens at a phase boundary.
+- Read GLOSSARY.md and relevant ADRs. Find facts yourself (dispatch subagents); ask the user for decisions.
+- Call the Skill tool with "keel:pr" whenever writing a pull request description.
+- On resume or compaction, read the saved spec, ticket statuses, git log and git status before choosing the next action.
+- Follow context notes. Without the hook, offer to continue in a fresh chat past ~100k tokens at a phase boundary.
 
 ## Other harnesses
-Elsewhere, translate Claude Code's tool names:
-- "Call the Skill tool with X": load X with your skill loader (Codex: open its SKILL.md; OpenCode: the `skill` tool, names `keel-<name>`).
-- AskUserQuestion: your question tool (OpenCode: `question`), printing any `preview` as text first, or none where it can't express the choice (Codex outside Plan mode).
-- The Agent tool: your subagent tool (Codex: `spawn_agent` then `wait_agent`; OpenCode: `task`).
+- Skill tool: load SKILL.md in Codex; use `skill` with `keel-<name>` in OpenCode.
+- AskUserQuestion: use `question` in OpenCode, printing previews first; use numbered choices when unavailable (Codex outside Plan mode).
+- Agent: use `spawn_agent` then `wait_agent` in Codex or `task` in OpenCode.

@@ -1,0 +1,5 @@
+What should happen to the finished branch?
+
+1. integrate it into main on this machine
+2. upload the branch and create a draft pull request
+3. keep the branch as it is

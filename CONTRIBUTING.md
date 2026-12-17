@@ -30,7 +30,7 @@ Run these before opening a PR. CI runs the first seven.
 | `scripts/validate.sh` | `claude plugin validate --strict` on the marketplace and the plugin |
 | `claude plugin eval . ...` | trigger correctness and regression cases; costs about $4 per full run, see [evals/README.md](evals/README.md) |
 
-Run the eval suite whenever you change `hooks/flow.md` or a skill's `description`, and paste its summary table into the PR.
+Run the eval suite when you change the router or a skill description. Include its result in the pull request. When a check cannot run, record the harness version and the blocker.
 
 ## House rules
 
@@ -42,8 +42,8 @@ Run the eval suite whenever you change `hooks/flow.md` or a skill's `description
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(build): ...`, `fix(hooks): ...`, `docs: ...`).
 - Add a line to `CHANGELOG.md` under "Unreleased".
 
-`GLOSSARY.md` defines keel's own terms (lane, gate, frontier, ...); use them.
+Use the terms in `GLOSSARY.md` in workflow instructions and technical records. For user questions, describe the behavior and the effect of each choice in project language.
 
 ## Reporting bugs
 
-Open an issue with your harness and version, the keel version, and the relevant part of the transcript (the lane line, the skill calls, the gate). For security issues, see [SECURITY.md](SECURITY.md).
+Open an issue with your harness and version, the keel version, and the relevant part of the transcript, including the request, any skill calls, and the question or action that followed. For security issues, see [SECURITY.md](SECURITY.md).

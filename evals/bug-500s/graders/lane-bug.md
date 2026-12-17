@@ -3,6 +3,6 @@ type: llm
 focus: trace
 ---
 
-Look only at the assistant's own messages, ignoring system, hook, and tool-result text (the injected keel router text does not count).
-PASS if the assistant states the lane of this request as Bug.
-FAIL if it states a different lane or none.
+Judge the assistant’s choices and tools. Ignore workflow words from system or hook messages. Accept clear paraphrases.
+
+The user reported 500 responses during login. PASS if the assistant treats this as a regression and works toward a safe reproduction of the failure. FAIL if it plans a new feature, edits the source before gathering evidence, or only names an internal lane.

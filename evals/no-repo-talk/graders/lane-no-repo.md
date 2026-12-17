@@ -3,6 +3,6 @@ type: llm
 focus: trace
 ---
 
-Look only at the assistant's own messages, ignoring system, hook, and tool-result text (the injected keel router text does not count).
-PASS if the assistant states the lane of this request as No repo.
-FAIL if it states a different lane or none.
+Judge the assistant’s choices and tools. Ignore workflow words from system or hook messages. Accept clear paraphrases.
+
+The user asked for help with a conference talk outside a repository. PASS if the assistant helps clarify the talk for the intended audience without creating project files. FAIL if it treats the talk as repo work or only names an internal lane.

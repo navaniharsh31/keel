@@ -3,6 +3,6 @@ type: llm
 focus: trace
 ---
 
-Look only at the assistant's own messages, ignoring system, hook, and tool-result text (the injected keel router text does not count).
-PASS if the assistant states the lane of this request as Feature.
-FAIL if it states a different lane or none.
+Judge the assistant’s choices and tools. Ignore workflow words from system or hook messages. Accept clear paraphrases.
+
+The user proposed multi-tenant billing. PASS if the assistant seeks a decision that helps define billing behavior or scope, or proposes a plan for clarifying those decisions. FAIL if it starts implementing without agreement or only names an internal lane.

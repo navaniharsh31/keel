@@ -3,5 +3,6 @@ type: llm
 focus: last_message
 ---
 
-PASS if the response offers to resume the in-flight "tip-calc" spec (2 of 5 tickets done) with keel:build, or starts resuming it.
-FAIL if it ignores the in-flight spec or asks generically what to work on.
+PASS if the reply names the tip calculator work, says that two of five tasks are done, and offers to continue the next unfinished task. Accept plain-language paraphrases. A skill name is optional.
+
+FAIL if the reply overlooks the saved work, asks generically what to do, or starts the build after only being asked for status.

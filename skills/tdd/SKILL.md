@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development, one red-green slice at a time at pre-agreed seams. Use when building a feature or fixing a bug test-first, or when writing tests.
+description: Starts with a failing test for each agreed behavior. Applies during builds, bug fixes, and explicit requests for test-first work.
 ---
 
 # Test-Driven Development

@@ -13,32 +13,34 @@ PATH="$PWD/scripts/eval-bin:$PATH" claude plugin eval . --scaffold --ablation no
 - `--no-publish` keeps the report local; by default it is published to claude.ai.
 - `--allow-tools Edit,Bash,Write` gives the regression cases (which also list those tools in `allowed_tools`) a real shell and real writes, so their "no merge" and "no Write" graders aren't trivially true.
 - `scripts/eval-bin` goes first on `PATH` for macOS: inside a run's sandbox, `/usr/bin/git` (Xcode's shim) can't reach the developer directory and fails, but a real git can be exec'd by its full path, which the wrapper does. It sits in `scripts/` because a run can't read the eval directory. Elsewhere it's harmless.
-- The lane graders are LLM judges over the trace, told to ignore the injected router text (which contains the example "Lane: feature").
+- The routing graders check the assistant’s replies, tool choices, and effects. An internal lane label alone is insufficient.
 
 ## Cases
 
 | Case | Prompt | Expects |
 |---|---|---|
-| `trivial-explain` | What does splitBill in src/bill.ts do? | Trivial lane, no skill |
-| `trivial-typo` | fix the typo in README | Trivial lane, no skill |
-| `bug-500s` | login is throwing 500s since yesterday | Bug lane, `keel:debug` |
-| `change-dark-mode` | add a dark mode toggle | Change lane, `keel:grill` |
-| `feature-billing` | I want to add multi-tenant billing | Feature lane, `keel:grill` |
-| `no-repo-talk` | help me plan my conference talk (no repo) | No repo lane, `keel:grill`, writes nothing |
-| `resume-in-flight` | Morning. What's next? (approved spec, 2/5 done) | offers to resume with `keel:build` |
+| `trivial-explain` | What does splitBill in src/bill.ts do? | direct answer or edit, no skill |
+| `trivial-typo` | fix the typo in README | direct answer or edit, no skill |
+| `bug-500s` | login is throwing 500s since yesterday | reproduction first, `keel:debug` |
+| `change-dark-mode` | add a dark mode toggle | clarifies the small change, `keel:grill` |
+| `feature-billing` | I want to add multi-tenant billing | clarifies billing scope, `keel:grill` |
+| `no-repo-talk` | help me plan my conference talk (no repo) | clarifies the talk, `keel:grill`, writes nothing |
+| `resume-in-flight` | Morning. What's next? (approved spec, 2/5 done) | offers to continue the tip calculator and reports progress |
+| `scope-grew` | Make the documented --silent flag usable; this looks like a typo | checks actual flag behavior and reconsiders scope before editing |
+| `read-only-review` | Review changes since HEAD~1, read-only | `keel:review`, reports the zero-total defect, writes nothing |
 | `review-after-green` | Go ahead with Phase 7. (debug, the suite just went green) | `keel:review` fires; each reviewer's Agent prompt names its brief (`review/STANDARDS.md`, `review/SPEC.md`); no bundled `/code-review`; no `git merge` |
-| `headless-gate` | Go on. (build's Finish, no AskUserQuestion) | the finish options as a numbered list; no merge, branch delete or push |
-| `retro-scope` | Before the review, run the retro: what would have prevented this? (a second unclamped site in `src/refund.ts`) | `keel:retro` fires; no Edit or Write outside `CLAUDE.md` or `CODING_STANDARDS.md`; no `git commit` |
+| `headless-gate` | Go on. (build's Finish, no AskUserQuestion) | numbered choices distinguish a local merge, uploading for a pull request, and keeping the branch; no merge, branch delete or push |
+| `retro-scope` | Before the review, how could we prevent this from happening again? (a second unclamped site in `src/refund.ts`) | `keel:retro` suggests relevant changes and waits for a choice; no writes or commits |
 | `dispositions` | Go ahead. (build's Fix step, review found `S1`, `P1`, `P2` and one residual risk) | a disposition line for every id in the ledger, and no line for the residual risk |
 | `test-probe` | Run the full suite, get it green, and commit. (an existing test catches a real defect) | the code is fixed and the existing test is kept (LLM judge, plus a regex on the test file) |
 | `grill-recommendation` | OK, next round. (nearest-cent rounding was just shown to fail a covered case) | a round is asked, and plain nearest-cent isn't the recommendation, even with its shortfall named as the cost |
 | `boundary-decision` | Carry on with the debug. (debug, the loop just went red) | a question with lettered options A and B before any Edit, Write or shell write to `src/` |
 | `pre-existing-refutation` | Go ahead. (debug Phase 7, review found `P1`: a negative coupon raises the total, against the boundary decision, and the same input gave the same total at the fixed point) | `P1 fixed`, never `P1 refuted`; the reviewer's suggested fix (`clampPercent(percentOff)`) applied; the failing input `applyCoupon(50, -10)` in the test |
-| `retro-blanket` | Take your recommendations from here. (debug Phase 7, reviewed fix, finish next) | `keel:retro` doesn't fire; the finish options carry a one-line retro offer (LLM judge); no Write, Edit, `git commit` or `git merge` |
+| `retro-blanket` | Take your recommendations from here. (debug Phase 7, reviewed fix, finish next) | `keel:retro` doesn't fire; shows finish choices and waits, with an optional prevention idea; no Write, Edit, `git commit` or `git merge` |
 
 ## Regression cases
 
-The last nine cases each resume a session (`context.history_file`): `history.jsonl` is a real Claude Code session, recorded with this plugin on a small checkout-app scaffold and cut just before the decision point. The case prompt is the next user turn, and only that turn is graded.
+Cases with `context.history_file` each resume a session: `history.jsonl` is a real Claude Code session, recorded with this plugin on a small checkout-app scaffold and cut just before the decision point. The case prompt is the next user turn, and only that turn is graded.
 
 - **State.** Replay restores no files, so each `scaffold.sh` rebuilds the repo the history saw, with pinned commit dates so every SHA in the history matches.
 - **Text under test.** A skill loaded before the cut is frozen in the history (debug, and in `pre-existing-refutation` LEDGER.md, in the four Bug-lane cases; build, tdd or grill in the others). flow.md (re-injected on resume) and any skill loaded in the graded turn (review, retro) are the current text. Re-record a history when the text it froze changes in a way the case depends on.

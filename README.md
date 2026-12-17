@@ -1,7 +1,6 @@
-<h1 align="center">keel</h1>
+<h1 align="center">Keel</h1>
 
-<p align="center"><strong>A self-routing software development lifecycle for coding agents.</strong><br>
-Spec first, tracer-bullet tickets, test-driven builds, two-axis review. You decide at four gates; the agent does the rest.</p>
+<p align="center"><strong>Plan, build, and review code.</strong></p>
 
 <p align="center">
 <a href="https://github.com/navaniharsh31/keel/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/navaniharsh31/keel/actions/workflows/ci.yml/badge.svg"></a>
@@ -10,20 +9,17 @@ Spec first, tracer-bullet tickets, test-driven builds, two-axis review. You deci
 <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-d97757">
 </p>
 
-keel is a Claude Code plugin (with adapters for Codex and OpenCode) that runs a disciplined workflow for solo developers: **align → spec → tracer-bullet tickets → TDD build → two-axis review → retro**. It routes itself. A SessionStart hook loads a short flow map, the agent sorts each request into a lane and moves through the phases on its own, and it stops only where a human decision matters. Its skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills).
+Tell your coding agent what you want to change. Keel uses the same skills in Claude Code, Codex, and OpenCode to match the amount of planning to the work.
 
-## Highlights
+- “Fix the typo in the setup guide.” Keel makes the edit.
+- “Export crashes when the list is empty.” Keel reproduces the crash, asks what should happen, and tests the fix.
+- “Let customers export their invoices.” Keel helps you decide what to include, plans the work, and builds it on a separate branch.
 
-- **Self-routing.** Every request gets a lane (Trivial, Bug, Change, Feature, No repo), so a typo fix stays a typo fix and a feature gets a spec.
-- **Four human gates.** Alignment, test seams, the spec, and the ticket breakdown. Each is a structured question with the material to decide on in its preview. Between gates, keel keeps moving.
-- **Built for parallel work.** Tickets are vertical slices with explicit blocking edges. Each one gets a fresh implementer subagent; independent tickets run side by side in git worktrees.
-- **Test-first, then reviewed twice.** Implementers drive red-green TDD at agreed seams, and every build ends with a Standards review and a Spec review, reported separately.
-- **State lives in your repo.** Specs, tickets, glossary, and ADRs are plain markdown committed with the code, so work resumes after a crash, `/clear`, or a new day.
-- **Context-aware.** G4 offers to start the build in a fresh session, and a hook warns the agent when a session grows long, with a ready-to-paste prompt for the next one.
+For larger changes you confirm the scope, tests, written plan, and task list. After tests and review, you decide what to do with the branch.
 
 ## Contents
 
-[Install](#install) · [The flow](#the-flow) · [Gates](#gates) · [State](#state-lives-in-your-repo) · [Long sessions](#long-sessions) · [Other harnesses](#other-harnesses) · [Contributing](#contributing) · [Credits](#credits)
+[Install](#install) · [Example](#example-invoice-export) · [The flow](#the-flow) · [Decisions](#decisions) · [State](#state-lives-in-your-repo) · [Long sessions](#long-sessions) · [Other harnesses](#other-harnesses) · [Contributing](#contributing) · [Credits](#credits)
 
 ## Install
 
@@ -36,7 +32,7 @@ claude plugin install keel@keel
 
 Update later with `claude plugin marketplace update keel && claude plugin update keel@keel`.
 
-Start a new session in a repo. The first reply to any request names its lane (`Lane: feature`).
+Start a new chat in your repository and describe what you want to do.
 
 **Disable superpowers while using keel.** Both plugins inject a SessionStart router, and two routers fight over every request. Disable it per project in `.claude/settings.json`:
 
@@ -48,12 +44,27 @@ Start a new session in a repo. The first reply to any request names its lane (`L
 
 Other harnesses are covered in [Other harnesses](#other-harnesses).
 
+## Example invoice export
+
+Say “Let customers export their invoices.” Keel checks how invoices work and asks which rows to include. Here is what you might see next.
+
+| What Keel asks you to decide | Choices |
+|---|---|
+| Export all rows that match the filters, including rows on other pages, from the customer's account. Does that match what you want? | Write a plan first · Build now for a small change · Change the scope |
+| Check the downloaded file for matching rows, account access, and an empty result. Are these the right tests? | Use these tests · Change the tests |
+| The plan covers the download format, access rules, and empty results. Does it cover what you want? | Approve the plan · Revise the plan |
+| Build a working download first. Then add filters and handle empty results in parallel. Does that order work? | Approve the tasks · Split a task · Combine tasks · Change the order |
+| Where should I start building? | New chat · Stay here |
+| The changes are reviewed and tested on `feat/invoice-export`. What should I do with it? | Merge into main locally · Push and open a draft pull request · Leave the branch as is |
+
+After a pause, you can say “Continue the invoice export from `docs/specs/invoice-export/spec.md`.” Keel reads the saved work and picks up where it left off.
+
 ## The flow
 
 ```
 user describes work
       │
-      ▼  flow.md picks a LANE ("Lane: feature")
+      ▼  flow.md picks a route
  ┌─────────────┬──────────────┬───────────────┬──────────────┬─────────────┐
  Trivial       Bug            Change          Feature        No repo
  just do it    keel:debug     keel:grill      main flow      keel:grill
@@ -63,41 +74,36 @@ user describes work
  MAIN FLOW (steps 1–3 in one unbroken context window)
  1. keel:grill  (+ keel:domain: GLOSSARY.md, ADRs)
       detour: unsettleable question → keel:prototype on a prototype/<name> worktree
-      ── G1  Aligned?
- 2. keel:spec   ── G2  Test seams OK?   (write spec)   ── G3  Spec approved?
- 3. keel:tickets ── G4  Breakdown approved? Build here, or in a fresh session?
+      ── G1  Confirm scope
+ 2. keel:spec   ── G2  Confirm tests   (write spec)   ── G3  Approve the plan
+ 3. keel:tickets ── G4  Approve the tasks and choose where to build
       fresh session: prints a one-line prompt → /clear → paste
  ═══════════ autonomous from here ═══════════
  4. keel:build  feat/<slug> → frontier loop → implementer subagents (each drives keel:tdd)
                 → merger subagent per parallel ticket → keel:review (two axes) → fixer subagent
-                → keel:retro → finish: merge locally / open a PR (keel:pr) / leave the branch
+                → keel:retro → finish: merge locally / push and open a pull request / keep the branch
 ```
 
 | Skill | What it does |
 |---|---|
-| `keel:grill` | Relentless interview in rounds over the design tree, until the frontier is empty |
-| `keel:domain` | Keeps `GLOSSARY.md` and `docs/adr/` current as terms and hard decisions resolve |
-| `keel:spec` | Synthesises the conversation into `docs/specs/<slug>/spec.md` |
-| `keel:tickets` | Splits the spec into tracer-bullet tickets with blocking edges |
-| `keel:build` | Orchestrates: fresh subagent per ticket, worktrees for parallel tickets, review, fixes, commits |
-| `keel:tdd` | Red-green at pre-agreed seams, through the public interface |
-| `keel:review` | Standards and Spec reviews as parallel sub-agents, reported separately |
-| `keel:retro` | Improves the environment (checks, standards, pointers), not the code |
-| `keel:debug` | Builds a tight red loop before hypothesising, settles the rule the fix enforces, then fixes with a regression test |
-| `keel:prototype` | Throwaway code that answers one design question |
-| `keel:pr` | The shape of a PR body: smallest visual, before/after evidence, merge danger |
-| `keel:handoff` | A portable handoff doc that points at in-flight specs by path, plus the prompt that starts the next session |
+| `keel:grill` | Clarifies the goal and asks about choices that affect the result |
+| `keel:domain` | Records project terms and important design decisions |
+| `keel:spec` | Writes the feature plan and explains how to test it |
+| `keel:tickets` | Splits the plan into tasks and shows which can run in parallel |
+| `keel:build` | Builds or resumes the change, runs tests, and arranges review |
+| `keel:tdd` | Starts each agreed behavior with a failing test |
+| `keel:review` | Checks that the work meets its goals and follows project standards |
+| `keel:retro` | Suggests checks or project guidance that could prevent a repeat |
+| `keel:debug` | Reproduces a failure, finds the cause, and tests the fix |
+| `keel:prototype` | Tries an idea in a disposable demo |
+| `keel:pr` | Writes a pull request description with evidence and risks |
+| `keel:handoff` | Saves progress and supplies a prompt for a new chat |
 
-## Gates
+## Decisions
 
-| Gate | Asked by | Question |
-|---|---|---|
-| **G1** | keel:grill | Aligned? Next step: spec + tickets / build now / keep grilling |
-| **G2** | keel:spec | Are these test seams right? |
-| **G3** | keel:spec | Spec approved? |
-| **G4** | keel:tickets | Ticket breakdown approved? (granularity and blocking edges) And where should the build run: a fresh session (recommended) or this one? |
+The labels G1 to G4 refer to the scope, tests, plan, and tasks in the example. Keel shows the details for each choice. When questions appear as a numbered list, answer with the option you want. Name the specific action to authorize a merge or push.
 
-Gates are the only planned stops, along with debug's boundary decision (without a question tool its recommendation stands), build's finish question (a one-way door) and retro's pick. Each gate is a structured question with the material to decide on in its preview. Between them keel keeps moving. It stops early only for a decision the spec doesn't settle, a one-way door (push, merge to main, delete, migrate real data), a suite it can't turn green, or a dirty working tree when a build starts.
+For a bug, Keel shows the expected behavior and examples before editing source. When the client has no question tool, Keel shows its recommendation and proceeds with it. You can ask “How can we prevent this next time?” to see suggestions. Keel applies only the suggestions you select.
 
 **The merge guard.** A hook (`hooks/merge-guard.sh`) refuses `git merge`, `git pull` of another branch, `git branch -d`, `git push`, `gh pr create` and `gh pr merge` on a branch keel created until keel:review has recorded its findings and each one is fixed or refuted in the branch's ledger (`.git/keel/<branch>`, never committed; formats in [LEDGER.md](skills/review/LEDGER.md)). The refusal names the branch and the open findings. To skip review on a branch, tell the agent so: it writes your words as a `waived:` line. Branches keel didn't create are never blocked.
 
@@ -111,15 +117,15 @@ docs/specs/<slug>/spec.md                # Status: draft | approved | building |
 docs/specs/<slug>/tickets/01-<slug>.md   # Status: ready | in-progress | done | blocked
 ```
 
-Because the state is in committed files, keel resumes after a crash, `/clear`, or a new day. The hook reports any in-flight spec (`In flight: tip-calc (2/5 tickets done, status building)`), and `keel:build` picks up from the branch tip.
+Keel can pick up after a crash, `/clear`, or a new day. It checks the saved plan, task files, and Git state to explain what is ready and what still needs a decision.
 
 ## Long sessions
 
 Answers get worse as a context window fills ([context rot](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)), so keel watches the session size. A hook runs when you send a message and after each question or subagent returns. It reads the current size from the transcript and sends the agent one note when the session passes 100k tokens, and a firmer one at 140k. The bands are absolute token counts, not a share of the window, because quality drops with length even in a 1M window.
 
-The biggest boundary is planned in: G4 asks whether to build in a fresh session, and recommends it. The spec and tickets on disk are everything a build needs, so the planning conversation (its detours and rejected options) stays behind. keel prints `Call the Skill tool with "keel:build" for docs/specs/<slug>/spec.md.`; run `/clear`, paste it, and the build starts with a clean context. This mirrors Claude Code's own "clear context" option when a plan is accepted, and the plan → implement split in Humanlayer's workflow.
+When you approve the tasks, Keel recommends starting the build in a new chat. Open one in the same repository, or run `/clear`, and use the continuation prompt Keel provides. The saved plan and tasks carry the decisions into the new chat.
 
-Elsewhere, at the next boundary (never mid-step) the agent offers `keel:handoff`. That writes a handoff file and prints a short prompt to paste into a new session. An autonomous build keeps going, since it resumes from its spec and branch anyway. Set `KEEL_CONTEXT_SOFT` and `KEEL_CONTEXT_HARD` (in tokens) to move the bands. The note is Claude Code only; on other harnesses flow.md tells the agent to offer a handoff past ~100k tokens on its own.
+If a chat grows long during another phase, Keel offers to save the progress and give you a prompt for a fresh chat. Set `KEEL_CONTEXT_SOFT` and `KEEL_CONTEXT_HARD` (in tokens) to adjust Claude Code's warnings. Other hosts can offer a handoff at the next decision point.
 
 ## Other harnesses
 

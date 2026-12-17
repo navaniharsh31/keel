@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Turn the aligned conversation into a spec file under docs/specs/. Use after grilling reaches alignment (G1) on a multi-slice feature, or when the user asks for a spec/PRD.
+description: Writes a feature plan and test strategy once the goal is agreed, or when someone requests a specification.
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. It is synthesis, not an interview: write down what you already know.
@@ -21,9 +21,9 @@ Sketch out the seams at which you're going to test the feature. Existing seams s
 
 If the repo has no test runner, say so and plan the harness as a prefactor at the agreed seam (it becomes ticket 01).
 
-Write the sketch (each seam, what it tests, why there, and a one-line note on what it catches and what it misses) and ask **G2** through `AskUserQuestion` on its own, with the sketch as every option's `preview`: *Approve seams* / *Adjust*. On *Adjust*, revise and ask again.
+Write the sketch (each seam, what it tests, why there, and a one-line note on what it catches and what it misses) in terms of what the user will be able to observe. Ask **G2** through `AskUserQuestion` on its own, "Do these tests cover what should happen?", with the sketch as every option's `preview`: *Use these tests* / *Change the tests*. On *Change the tests*, revise and ask again.
 
-Done when the user picks *Approve seams*.
+Done when the user picks *Use these tests*.
 
 ### 3. Write the spec
 
@@ -35,9 +35,9 @@ Done when every decision from the session appears in the spec.
 
 ### 4. Approve (G3)
 
-Write a 5-line summary of the spec and its path, and ask **G3** through `AskUserQuestion` on its own, with the summary as every option's `preview`: *Approve spec* / *Changes needed*. On *Changes needed*, make the changes and ask again.
+Write a 5-line plan summary covering the agreed outcome and scope, with a link to the spec. Ask **G3** through `AskUserQuestion` on its own, "Does this plan cover what you want?", with the summary as every option's `preview`: *Approve the plan* / *Revise the plan*. On *Revise the plan*, make the changes and ask again.
 
-On *Approve spec*, set `Status: approved`, then call the Skill tool with "keel:tickets" immediately.
+On *Approve the plan*, set `Status: approved`, then call the Skill tool with "keel:tickets" immediately.
 
 ## Done
 

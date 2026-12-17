@@ -1,6 +1,6 @@
 {
   "name": "keel",
-  "interface": { "displayName": "keel" },
+  "interface": { "displayName": "Keel" },
   "plugins": [
     {
       "name": "keel",
