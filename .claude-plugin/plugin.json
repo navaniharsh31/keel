@@ -1,6 +1,6 @@
 {
   "name": "keel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Plan, build, and review code. Keel handles quick fixes, investigates bugs, and breaks larger changes into tasks you can approve.",
   "author": {
     "name": "Harsh Navani",

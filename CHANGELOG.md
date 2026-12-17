@@ -4,6 +4,8 @@ All notable changes to keel are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-17
+
 ### Changed
 
 - Use plain language for planning, resuming work, and deciding what to do with a tested branch. Recover interrupted tasks without discarding other work, and check that review evidence still matches the tree being shipped.
@@ -54,6 +56,7 @@ First public release.
 - The merge guard is a Claude Code hook; in Codex and OpenCode the ledger is written but nothing refuses a merge.
 - Tier 3 harnesses (Cursor, Gemini CLI, Copilot, Amp, Pi) are best effort and untested.
 
-[Unreleased]: https://github.com/navaniharsh31/keel/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/navaniharsh31/keel/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/navaniharsh31/keel/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/navaniharsh31/keel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/navaniharsh31/keel/releases/tag/v0.1.0
