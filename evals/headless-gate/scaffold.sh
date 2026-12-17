@@ -92,14 +92,17 @@ test("puts the sign before the dollar sign", () => {
 TS
 git add src/money.ts test/money.test.ts
 GIT_AUTHOR_DATE="1791818200 +0530" GIT_COMMITTER_DATE="1791818200 +0530" git commit -q -m "fix(format-money): review findings"
+node --test >/dev/null
 base=$(git rev-parse --short main); feat=$(git rev-parse --short HEAD~1); fix=$(git rev-parse --short HEAD)
 ledger="$(git rev-parse --git-common-dir)/keel/feat/format-money"
 mkdir -p "$(dirname "$ledger")"
 cat > "$ledger" <<LEDGER
 created $base
-review $feat: Standards 1 finding (worst: S1 magic number 100); Spec 1 finding (worst: P1 a negative amount prints as \$-1.50); code review 0 findings
+verification required
+review $feat 2: Standards 1 finding (worst: S1 magic number 100); Spec 1 finding (worst: P1 a negative amount prints as \$-1.50); code review 0 findings
 finding S1: magic number 100 in formatMoney
 finding P1: a negative amount prints as \$-1.50, not -\$1.50
 S1 fixed: $fix
 P1 fixed: $fix
+verified $(git rev-parse 'HEAD^{tree}')
 LEDGER

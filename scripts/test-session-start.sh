@@ -71,3 +71,4 @@ expect "a draft spec is not in flight" "$work/draft" none
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
 sh "$root/scripts/test-build-worktree.sh"
+sh "$root/scripts/test-feature-lifecycle.sh"

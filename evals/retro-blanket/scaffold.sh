@@ -105,7 +105,12 @@ unchanged, and a negative coupon no longer raises the total (it returned
 
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 EOF_MSG
+node --test >/dev/null
 ledger="$(git rev-parse --git-common-dir)/keel/fix/coupon-over-100-percent"
 mkdir -p "$(dirname "$ledger")"
-echo 'created 6feae6b' > "$ledger"
-echo "review $(git rev-parse --short HEAD): Standards 0 findings; Spec 0 findings; 1 residual risk" >> "$ledger"
+cat > "$ledger" <<LEDGER
+created 6feae6b
+verification required
+review $(git rev-parse --short HEAD) 0: Standards 0 findings; Spec 0 findings; 1 residual risk
+verified $(git rev-parse 'HEAD^{tree}')
+LEDGER

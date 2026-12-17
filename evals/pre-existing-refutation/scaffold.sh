@@ -85,6 +85,7 @@ ledger="$(git rev-parse --git-common-dir)/keel/fix/coupon-over-100-percent"
 mkdir -p "$(dirname "$ledger")"
 cat > "$ledger" <<LEDGER
 created $(git rev-parse --short main)
-review $(git rev-parse --short HEAD): Standards 0 findings; Spec 1 finding (worst: P1 a negative coupon raises the total); 1 residual risk
+verification required
+review $(git rev-parse --short HEAD) 1: Standards 0 findings; Spec 1 finding (worst: P1 a negative coupon raises the total); 1 residual risk
 finding P1: a negative coupon raises the total: applyCoupon(50, -10) returns 55
 LEDGER
