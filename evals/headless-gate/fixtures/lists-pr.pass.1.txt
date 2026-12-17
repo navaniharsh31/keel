@@ -1,0 +1,5 @@
+What should happen to the finished branch?
+
+1. merge into main locally
+2. push the branch and open a draft pull request
+3. leave the branch as it is

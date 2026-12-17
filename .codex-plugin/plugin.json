@@ -1,7 +1,7 @@
 {
   "name": "keel",
   "version": "0.1.1",
-  "description": "A self-routing SDLC for solo devs: grill, spec, tracer-bullet tickets, TDD build, two-axis review, retro. Stops only at four human gates.",
+  "description": "Plan, build, and review code. Keel handles quick fixes, investigates bugs, and breaks larger changes into tasks you can approve.",
   "author": {
     "name": "Harsh Navani",
     "url": "https://github.com/navaniharsh31"
@@ -20,8 +20,8 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "keel",
-    "shortDescription": "Gated SDLC: grill, spec, tickets, TDD build, review, retro",
+    "displayName": "Keel",
+    "shortDescription": "Plan, build, and review code",
     "developerName": "Harsh Navani",
     "category": "Developer Tools"
   }

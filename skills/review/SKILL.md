@@ -1,6 +1,6 @@
 ---
 name: review
-description: Two-axis review (Standards and Spec) of a diff against a fixed point, run as parallel sub-agents. Use after building, or when the user asks to review a branch, PR, or changes since X.
+description: Checks a branch, pull request, or diff against project standards and the agreed behavior. Reports verified defects separately from open concerns.
 ---
 
 Review the diff between `HEAD` and a fixed point on two axes:
@@ -41,7 +41,7 @@ Number every finding: `S<n>` Standards, `P<n>` Spec, `C<n>` code review, continu
 
 ### 6. Ledger
 
-A branch keel created has a ledger, `"$(git rev-parse --git-common-dir)/keel/<branch>"`; a branch with none is not keel's, so create none. Append lines, never rewrite them, in exactly these forms, which the merge guard parses:
+If the user explicitly asks for a read-only review, stop after the report without writing the ledger. Otherwise, a branch keel created has a ledger, `"$(git rev-parse --git-common-dir)/keel/<branch>"`; a branch with none is not keel's, so create none. Append lines, never rewrite them, in exactly these forms, which the merge guard parses:
 
 - **Review**: `review <short sha>: <summary line>`, then `finding <id>: <title>` per id, all in one append (`printf '%s\n' 'review ...' 'finding S1: ...' >> "$ledger"`).
 - **Fix step**: one disposition per id, all in one append, in the same Bash call as the fix commit (after it, so a red suite writes nothing; with nothing to commit, after the suite alone): `<id> fixed: <commit or what changed>`, `<id> refuted: <evidence>`, or `<id> escalated: <the question put to the user>`. The latest line for an id wins; only fixed or refuted closes it.

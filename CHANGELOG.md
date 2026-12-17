@@ -4,6 +4,10 @@ All notable changes to keel are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Use plain language for planning, resuming work, and deciding what to do with a tested branch. Recover interrupted tasks without discarding other work, and check that review evidence still matches the tree being shipped.
+
 ## [0.1.1] - 2026-10-21
 
 ### Changed

@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "The shape of a PR body: smallest visual, before/after evidence, merge danger. Use whenever writing or editing a pull request description."
+description: Drafts the summary, evidence, and risks for new or existing pull requests.
 metadata:
   credits:
     skill: show-me

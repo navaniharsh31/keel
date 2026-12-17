@@ -8,7 +8,7 @@
     {
       "name": "keel",
       "source": "./",
-      "description": "A self-routing SDLC for solo devs: grill, spec, tracer-bullet tickets, TDD build, two-axis review, retro.",
+      "description": "Plan, build, and review code. Keel handles quick fixes, investigates bugs, and breaks larger changes into tasks you can approve.",
       "category": "engineering"
     }
   ]

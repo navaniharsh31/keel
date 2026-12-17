@@ -1,6 +1,6 @@
 ---
 name: tickets
-description: Split an approved spec into tracer-bullet vertical-slice tickets with blocking edges. Use right after a spec is approved, or when the user asks to break work into tickets.
+description: Splits an approved plan into independently testable tasks and shows which tasks must finish first.
 ---
 
 # Tickets
@@ -39,23 +39,21 @@ Done when every user story maps to at least one ticket and every ticket has its 
 
 ### 3. Approve (G4)
 
-Write the breakdown as a numbered list. For each ticket, show:
+Write the tasks as a numbered list. For each task, show:
 
-- **Title**: short descriptive name
-- **Type**: `slice`, `prefactor`, `expand`, `migrate`, or `contract`
-- **Blocked by**: which other tickets (if any) must complete first
-- **What it delivers**: the end-to-end behaviour this ticket makes work
+- A short title and the behavior the user can try when the task is done.
+- Which tasks must finish first, if any.
 
 Under the list, give a one-line ASCII **task graph** showing what can run in parallel (`01 → {02, 03} → 04`), and the story → ticket mapping (`1,2 → 02; 3 → 03`).
 
 Ask **G4** through `AskUserQuestion` on its own, as one call with two questions:
 
-1. *Breakdown approved?*, with the whole breakdown (list, task graph, mapping) as every option's `preview`: *Approve* / *Too coarse* / *Too fine* / *Fix edges* (the user adds detail through "Other").
-2. *Where should the build run?*: *A fresh session (Recommended)* / *This session*. A build needs only what is on disk, and a fresh context holds none of the grilling's rejected options and detours, so it starts with full attention on the spec.
+1. *Do these tasks and their order work for you?*, with the whole breakdown (list, task graph, mapping) as every option's `preview`: *Approve the tasks* / *Split a task* / *Combine tasks* / *Change the order* (the user adds detail through "Other").
+2. *Where should I start building?* *New chat (Recommended)* / *Stay here*. Explain in each preview that a new chat uses the saved plan and this chat keeps the discussion. In plain text, show this choice after the task choices and ask for both answers.
 
-On anything but *Approve*, revise and ask both again.
+On anything but *Approve the tasks*, revise and ask both again.
 
-Done when the user picks *Approve*.
+Done when the user picks *Approve the tasks*.
 
 ### 4. Write the tickets
 
@@ -65,8 +63,8 @@ Keep tickets free of specific file paths and code snippets: they go stale fast. 
 
 Then, by the answer to the second question:
 
-- **This session**: call the Skill tool with "keel:build" immediately. The autonomous phase starts here.
-- **A fresh session**: leave the spec and tickets uncommitted (keel:build's preflight commits them on the feature branch). Print the **next-session prompt** as a fenced block, `Call the Skill tool with "keel:build" for docs/specs/<slug>/spec.md.`, and tell the user in one line to run `/clear` (or open a new session in this repo) and paste it. Then stop: this session's work is done.
+- **Stay here**: call the Skill tool with "keel:build" immediately. The autonomous phase starts here.
+- **New chat**: leave the spec and tickets on disk. Ask the user to open a new chat in this repo or run `/clear` and paste: `Continue the <feature> from docs/specs/<slug>/spec.md. Start with the next unfinished task.` Then stop.
 
 ## Done
 
